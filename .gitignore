@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+.AppleDouble
+.vscode/
+.idea/
+node_modules/
+*.log
+.env
+.env.*
+!.env.example

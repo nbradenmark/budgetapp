@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1b7550">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Budget">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Min budget</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="supabase-config.js" defer></script>
+    <script src="supabase-auth.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="budget-sync.js" defer></script>
+    <script src="pwa.js" defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <section class="auth-screen" id="auth-screen" aria-labelledby="auth-heading">
+        <div class="auth-card">
+          <div class="brand-mark" aria-hidden="true">B</div>
+          <p class="eyebrow">DIN EKONOMI, I BALANS</p>
+          <h1 id="auth-heading">Logga in på Budget</h1>
+          <p class="auth-description" id="login-description">Ange dina uppgifter för att fortsätta.</p>
+          <form id="login-form">
+            <label class="dialog-field">
+              <span>E-postadress</span>
+              <input id="login-email" type="email" autocomplete="username" required>
+            </label>
+            <label class="dialog-field">
+              <span>Lösenord</span>
+              <input id="login-password" type="password" autocomplete="current-password" required>
+            </label>
+            <p class="auth-error" id="auth-error" role="alert" hidden></p>
+            <button class="add-button login-button" id="login-button" type="submit">Logga in</button>
+            <a class="auth-link" id="forgot-password-link" href="#password-reset-request">Glömt lösenord?</a>
+          </form>
+
+          <form id="password-reset-request-form" hidden>
+            <p class="auth-description">Vi skickar en återställningslänk till din e-postadress.</p>
+            <label class="dialog-field">
+              <span>E-postadress</span>
+              <input id="reset-email" type="email" autocomplete="email" required>
+            </label>
+            <p class="auth-error" id="reset-request-error" role="alert" hidden></p>
+            <p class="auth-success" id="reset-request-success" role="status" hidden></p>
+            <button class="add-button login-button" id="reset-request-button" type="submit">Skicka återställningslänk</button>
+            <a class="auth-link" id="back-to-login-link" href="#login">Tillbaka till inloggning</a>
+          </form>
+
+          <form id="new-password-form" hidden>
+            <p class="auth-description">Välj ett nytt lösenord för ditt konto.</p>
+            <label class="dialog-field">
+              <span>Nytt lösenord</span>
+              <input id="new-password" type="password" autocomplete="new-password" required>
+            </label>
+            <label class="dialog-field">
+              <span>Bekräfta nytt lösenord</span>
+              <input id="confirm-password" type="password" autocomplete="new-password" required>
+            </label>
+            <p class="auth-error" id="new-password-error" role="alert" hidden></p>
+            <button class="add-button login-button" id="update-password-button" type="submit">Spara nytt lösenord</button>
+          </form>
+
+          <div id="password-updated" role="status" hidden>
+            <p class="auth-success">Ditt lösenord har ändrats.</p>
+            <button class="add-button login-button" id="continue-after-password-update" type="button">Fortsätt till budgeten</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="budget-app" hidden>
+      <header class="page-header">
+        <div class="brand-mark" aria-hidden="true">B</div>
+        <div>
+          <p class="eyebrow">DIN EKONOMI, I BALANS</p>
+          <h1>Min budget</h1>
+        </div>
+        <div class="user-actions">
+          <span id="signed-in-email"></span>
+          <div class="sync-controls">
+            <span class="sync-status" id="sync-status" role="status">Kontrollerar synkronisering…</span>
+            <button class="reset-button sync-retry" id="sync-retry" type="button" hidden>Försök igen</button>
+          </div>
+          <button class="reset-button" id="logout-button" type="button">Logga ut</button>
+        </div>
+      </header>
+
+      <section class="sync-panel" id="first-transfer-panel" aria-labelledby="first-transfer-heading" hidden>
+        <p class="eyebrow">FÖRSTA SYNKRONISERINGEN</p>
+        <h2 id="first-transfer-heading">Ingen molnbudget hittades</h2>
+        <p class="section-description" id="first-transfer-message">Granska de här lokala uppgifterna. De förs inte över förrän du godkänner.</p>
+        <div class="transfer-summary" id="transfer-summary"></div>
+        <p class="sync-error" id="first-transfer-error" role="alert" hidden></p>
+        <button class="add-button" id="transfer-budget" type="button">Överför min budget</button>
+      </section>
+
+      <section class="sync-panel conflict-panel" id="conflict-panel" aria-labelledby="conflict-heading" hidden>
+        <p class="eyebrow">SYNKKONFLIKT</p>
+        <h2 id="conflict-heading">Båda versionerna har ändrats</h2>
+        <p class="section-description">Välj vilken version som ska behållas. Inget skrivs över innan du väljer.</p>
+        <div class="conflict-versions">
+          <div class="sync-version">
+            <h3>Den här enheten</h3>
+            <div id="local-conflict-summary"></div>
+            <button class="add-button" id="keep-local-version" type="button">Behåll lokal version</button>
+          </div>
+          <div class="sync-version">
+            <h3>Supabase</h3>
+            <div id="cloud-conflict-summary"></div>
+            <button class="reset-button" id="use-cloud-version" type="button">Använd molnversion</button>
+          </div>
+        </div>
+        <p class="sync-error" id="conflict-error" role="alert" hidden></p>
+      </section>
+
+      <section class="summary" aria-label="Budgetöversikt">
+        <article class="summary-card">
+          <span class="card-label">På kontot</span>
+          <div class="account-amount">
+            <input class="card-amount account-input" id="account-balance" aria-label="På kontot, kronor" type="number" min="0" step="0.01" value="0">
+            <span aria-hidden="true">kr</span>
+          </div>
+          <span class="card-note">Tillgängligt att fördela</span>
+        </article>
+        <article class="summary-card">
+          <span class="card-label">Totalt fördelat</span>
+          <strong class="card-amount" id="allocated-total">0 kr</strong>
+          <span class="card-note">Summa av dina kategorier</span>
+        </article>
+        <article class="summary-card balance-card" id="balance-card" aria-live="polite">
+          <span class="card-label">Återstår</span>
+          <strong class="card-amount" id="remaining-balance">0 kr</strong>
+          <span class="card-note" id="balance-note">Redo att fördela</span>
+        </article>
+      </section>
+
+      <section class="budget-section chart-section" aria-labelledby="chart-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">ÖVERSIKT</p>
+            <h2 id="chart-heading">Budgetfördelning</h2>
+          </div>
+        </div>
+        <p class="section-description">Välj eller för muspekaren över en kategori för mer information.</p>
+        <div class="chart-layout">
+          <div class="chart-visual">
+            <svg id="budget-chart" viewBox="0 0 240 240" role="group" aria-labelledby="chart-title">
+              <title id="chart-title">Cirkeldiagram över budgetfördelningen</title>
+              <circle cx="120" cy="120" r="75" fill="none" stroke="#edf1ed" stroke-width="50"></circle>
+              <g id="chart-slices"></g>
+              <text class="chart-center-total" id="chart-total" x="120" y="116" text-anchor="middle"></text>
+              <text class="chart-center-balance" id="chart-balance" x="120" y="139" text-anchor="middle"></text>
+            </svg>
+            <div class="chart-detail" aria-live="polite">
+              <strong id="chart-detail-name">Välj en kategori</strong>
+              <span id="chart-detail-value">Belopp och andel visas här.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="budget-section category-section" aria-labelledby="categories-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">DIN PLAN</p>
+            <h2 id="categories-heading">Utgiftskategorier</h2>
+          </div>
+          <span class="category-count" id="category-count">13 kategorier</span>
+        </div>
+        <p class="section-description">Justera beloppen direkt. Balansen räknas om automatiskt.</p>
+        <div class="section-actions">
+          <span class="storage-status" id="storage-status" role="status" hidden></span>
+          <div class="section-buttons">
+            <button class="add-button" id="add-category" type="button">Lägg till kategori</button>
+            <button class="reset-button" id="reset-budget" type="button">Återställ startvärden</button>
+          </div>
+        </div>
+
+        <div class="category-list" id="category-list">
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">🛒</span>Livsmedel</span>
+            <span class="amount-field"><input aria-label="Livsmedel, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">↻</span>Prenumerationer</span>
+            <span class="amount-field"><input aria-label="Prenumerationer, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">🚋</span>Lokaltrafik</span>
+            <span class="amount-field"><input aria-label="Lokaltrafik, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">🍸</span>Bar</span>
+            <span class="amount-field"><input aria-label="Bar, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">🎟</span>Nöjen</span>
+            <span class="amount-field"><input aria-label="Nöjen, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">☕</span>Restaurang och café</span>
+            <span class="amount-field"><input aria-label="Restaurang och café, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">✚</span>Hälsa och medicin</span>
+            <span class="amount-field"><input aria-label="Hälsa och medicin, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">🍬</span>Snacks och godis</span>
+            <span class="amount-field"><input aria-label="Snacks och godis, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">◈</span>Kläder</span>
+            <span class="amount-field"><input aria-label="Kläder, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">🎁</span>Presenter</span>
+            <span class="amount-field"><input aria-label="Presenter, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">✂</span>Klippning</span>
+            <span class="amount-field"><input aria-label="Klippning, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">⌂</span>Heminredning</span>
+            <span class="amount-field"><input aria-label="Heminredning, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+          <label class="category-row">
+            <span class="category-name"><span class="category-icon">☼</span>Semester</span>
+            <span class="amount-field"><input aria-label="Semester, kronor" type="number" min="0" step="0.01" value="0"><span>kr</span></span>
+          </label>
+        </div>
+      </section>
+
+      <dialog class="category-dialog" id="category-dialog" aria-labelledby="dialog-heading">
+        <form id="category-form">
+          <p class="eyebrow">NY POST I DIN PLAN</p>
+          <h2 id="dialog-heading">Lägg till kategori</h2>
+          <label class="dialog-field">
+            <span>Kategorins namn</span>
+            <input id="new-category-name" type="text" maxlength="60" required autocomplete="off" autofocus>
+          </label>
+          <label class="dialog-field">
+            <span>Startbelopp</span>
+            <span class="dialog-amount">
+              <input id="new-category-amount" type="number" min="0" step="0.01" value="0" required>
+              <span>kr</span>
+            </span>
+          </label>
+          <div class="dialog-actions">
+            <button class="reset-button" id="cancel-category" type="button">Avbryt</button>
+            <button class="add-button" type="submit">Lägg till</button>
+          </div>
+        </form>
+      </dialog>
+      <footer>En enkel överblick över dina pengar.</footer>
+      </div>
+    </main>
+  </body>
+</html>
