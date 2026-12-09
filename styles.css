@@ -206,7 +206,7 @@ h1 {
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 34px;
 }
@@ -274,16 +274,6 @@ h1 {
 .card-note {
   color: var(--muted);
   font-size: 11px;
-}
-
-.balance-card.is-positive .card-amount,
-.balance-card.is-positive .card-note {
-  color: var(--green);
-}
-
-.balance-card.is-negative .card-amount,
-.balance-card.is-negative .card-note {
-  color: var(--red);
 }
 
 .budget-section {
@@ -794,11 +784,6 @@ footer {
   .summary-card {
     min-height: 119px;
     padding: 16px;
-  }
-
-  .balance-card {
-    grid-column: 1 / -1;
-    min-height: 108px;
   }
 
   .card-label {

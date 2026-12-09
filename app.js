@@ -2,9 +2,6 @@ const accountBalanceInput = document.querySelector("#account-balance");
 const categoryList = document.querySelector("#category-list");
 const categoryCount = document.querySelector("#category-count");
 const allocatedTotal = document.querySelector("#allocated-total");
-const remainingBalance = document.querySelector("#remaining-balance");
-const balanceCard = document.querySelector("#balance-card");
-const balanceNote = document.querySelector("#balance-note");
 const storageStatus = document.querySelector("#storage-status");
 const resetButton = document.querySelector("#reset-budget");
 const addCategoryButton = document.querySelector("#add-category");
@@ -228,15 +225,6 @@ function updateBudget() {
   const remaining = accountBalance - allocated;
 
   allocatedTotal.textContent = currencyFormatter.format(allocated);
-  remainingBalance.textContent = currencyFormatter.format(remaining);
-  balanceCard.classList.toggle("is-negative", remaining < 0);
-  balanceCard.classList.toggle("is-positive", remaining >= 0);
-  balanceNote.textContent = remaining < 0
-    ? `Överfördelat med ${currencyFormatter.format(Math.abs(remaining))}`
-    : remaining === 0
-      ? "Hela saldot är fördelat"
-      : "Kvar att fördela";
-
   renderChart(allocated, remaining);
 }
 
