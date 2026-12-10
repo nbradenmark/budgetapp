@@ -249,14 +249,15 @@ h1 {
 .account-amount {
   display: flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 0.18em;
   margin-bottom: 6px;
 }
 
 .account-input {
   min-width: 0;
-  flex: 1;
-  width: 100%;
+  flex: 0 1 auto;
+  width: auto;
+  max-width: calc(100% - 2em);
   margin-bottom: 0;
   padding: 0;
   border: 0;
@@ -265,11 +266,13 @@ h1 {
   color: inherit;
   font-family: inherit;
   text-align: left;
+  field-sizing: content;
 }
 
 .account-amount > span {
-  color: #776d64;
-  font-size: 12px;
+  flex: 0 0 auto;
+  color: inherit;
+  font: inherit;
 }
 
 .account-input:focus {
@@ -619,6 +622,11 @@ h2 {
   opacity: 1;
 }
 
+.chart-data-label.is-active .chart-label-name,
+.chart-data-label.is-active .chart-label-amount {
+  font-weight: 700;
+}
+
 .chart-label-name {
   fill: #51483f;
   font-weight: 600;
@@ -647,17 +655,13 @@ h2 {
   font-weight: 700;
 }
 
-.chart-center-label {
-  font-weight: 500;
-}
-
 .chart-center-amount {
   font-weight: 700;
 }
 
 .chart-center-balance {
   fill: var(--green);
-  font-size: 7.5px;
+  font-weight: 500;
 }
 
 .chart-center-balance.is-negative {

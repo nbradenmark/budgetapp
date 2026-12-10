@@ -13,8 +13,7 @@ const chartBackground = document.querySelector("#chart-background");
 const chartLeaders = document.querySelector("#chart-leaders");
 const chartSlices = document.querySelector("#chart-slices");
 const chartLabels = document.querySelector("#chart-labels");
-const chartTotal = document.querySelector("#chart-total");
-const chartBalance = document.querySelector("#chart-balance");
+const chartCenter = document.querySelector("#chart-center");
 const pageTitle = document.querySelector("#page-title");
 const storageKey = "min-budget-v1";
 const categoryCollator = new Intl.Collator("sv-SE", { sensitivity: "base" });
@@ -39,11 +38,17 @@ const currencyFormatter = new Intl.NumberFormat("sv-SE", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
+const editableAmountFormatter = new Intl.NumberFormat("sv-SE", {
+  maximumFractionDigits: 2,
+});
 const centerCurrencyFormatter = new Intl.NumberFormat("sv-SE", {
   style: "currency",
   currency: "SEK",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+});
+const chartPercentageFormatter = new Intl.NumberFormat("sv-SE", {
+  maximumFractionDigits: 1,
 });
 const month = new Intl.DateTimeFormat("sv-SE", { month: "long" }).format(new Date());
 pageTitle.textContent = `Utgifter ${month}`;
@@ -78,14 +83,27 @@ function isValidAmount(value) {
   return Number.isFinite(value) && value >= 0;
 }
 
+function updateAccountBalanceInputSize() {
+  accountBalanceInput.size = Math.max(1, accountBalanceInput.value.length);
+}
+
+function setAccountBalanceInputValue(value) {
+  accountBalanceInput.value = editableAmountFormatter.format(value);
+  updateAccountBalanceInputSize();
+}
+
 function parseAmountExpression(expression) {
   if (expression.trim().length === 0) return 0;
 
+  const normalizedExpression = expression.replace(
+    /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?=(?:[.,]\d+)?(?:\s*[+*/()-]|$))/g,
+    (groupedNumber) => groupedNumber.replace(/[ \u00a0\u202f]/g, ""),
+  );
   const tokens = [];
   let position = 0;
 
-  while (position < expression.length) {
-    const character = expression[position];
+  while (position < normalizedExpression.length) {
+    const character = normalizedExpression[position];
     if (/\s/.test(character)) {
       position += 1;
       continue;
@@ -95,15 +113,15 @@ function parseAmountExpression(expression) {
       const start = position;
       let digits = 0;
       let separators = 0;
-      while (position < expression.length && /[0-9.,]/.test(expression[position])) {
-        if (/[.,]/.test(expression[position])) separators += 1;
+      while (position < normalizedExpression.length && /[0-9.,]/.test(normalizedExpression[position])) {
+        if (/[.,]/.test(normalizedExpression[position])) separators += 1;
         else digits += 1;
         position += 1;
       }
       if (digits === 0 || separators > 1) {
         throw new Error("Ange ett giltigt decimaltal.");
       }
-      const value = Number(expression.slice(start, position).replace(",", "."));
+      const value = Number(normalizedExpression.slice(start, position).replace(",", "."));
       if (!Number.isFinite(value)) throw new Error("Beloppet är för stort.");
       tokens.push({ type: "number", value });
       continue;
@@ -184,7 +202,7 @@ function commitAmountInput(input, currentAmount, currentExpression, onCommit) {
     const expression = isMathematicalExpression(rawExpression) ? rawExpression : null;
     input.setCustomValidity("");
     input.removeAttribute("aria-invalid");
-    input.value = String(amount);
+    input.value = editableAmountFormatter.format(amount);
     if (amount !== currentAmount || expression !== (currentExpression ?? null)) {
       onCommit(amount, expression);
     }
@@ -245,7 +263,7 @@ function loadBudget() {
 
     currentAccountBalance = budget.accountBalance;
     currentAccountExpression = typeof budget.accountExpression === "string" ? budget.accountExpression : null;
-    accountBalanceInput.value = String(currentAccountBalance);
+    setAccountBalanceInputValue(currentAccountBalance);
     categories = restoredCategories;
   } catch {
     showStorageStatus("Sparade värden kunde inte läsas. Startvärdena visas.");
@@ -337,7 +355,6 @@ function renderChart(total, remaining) {
   chartSlices.replaceChildren();
   chartLeaders.replaceChildren();
   chartLabels.replaceChildren();
-  chartBalance.classList.toggle("is-negative", remaining < 0);
 
   const width = Math.max(chartLayout.clientWidth, 280);
   lastChartWidth = width;
@@ -573,23 +590,23 @@ function renderChart(total, remaining) {
   chartBackground.setAttribute("cy", String(centerY));
   chartBackground.setAttribute("r", String((outerRadius + innerRadius) / 2));
   chartBackground.setAttribute("stroke-width", String(outerRadius - innerRadius));
-  chartTotal.setAttribute("x", String(centerX));
-  chartTotal.setAttribute("text-anchor", "middle");
-  chartBalance.setAttribute("x", String(centerX));
-  chartBalance.setAttribute("text-anchor", "middle");
+  chartCenter.setAttribute("x", String(centerX));
+  chartCenter.setAttribute("y", "0");
+  chartCenter.setAttribute("text-anchor", "middle");
   const summaryAmountStyle = window.getComputedStyle(allocatedTotal);
   const chartScale = chartLayout.clientWidth > 0
     ? document.querySelector("#budget-chart").getBoundingClientRect().width / width
     : 1;
-  chartTotal.style.fontSize = `${parseFloat(summaryAmountStyle.fontSize) / chartScale}px`;
-  chartTotal.style.fontWeight = summaryAmountStyle.fontWeight;
-  chartTotal.style.letterSpacing = summaryAmountStyle.letterSpacing;
+  chartCenter.style.fontSize = `${parseFloat(summaryAmountStyle.fontSize) / chartScale}px`;
+  chartCenter.style.fontWeight = summaryAmountStyle.fontWeight;
+  chartCenter.style.letterSpacing = summaryAmountStyle.letterSpacing;
   const formattedTotal = centerCurrencyFormatter.format(total);
   const formattedRemaining = centerCurrencyFormatter.format(remaining);
-  chartTotal.setAttribute("aria-label", `Totalt fördelat: ${formattedTotal}`);
-  chartBalance.setAttribute("aria-label", `Återstår: ${formattedRemaining}`);
-  chartBalance.replaceChildren();
-  chartTotal.replaceChildren();
+  chartCenter.setAttribute(
+    "aria-label",
+    `Totalt fördelat: ${formattedTotal}. Återstår: ${formattedRemaining}`,
+  );
+  chartCenter.replaceChildren();
 
   function createCenterLine(text, className, size) {
     const line = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
@@ -600,36 +617,33 @@ function renderChart(total, remaining) {
     return line;
   }
 
-  const centerLabelSize = isSmallScreen ? Math.min(8.5, centerSizingRadius * 0.12) : 9;
   const totalAmountSize = isSmallScreen
     ? Math.min(15, centerSizingRadius * 0.22)
     : parseFloat(summaryAmountStyle.fontSize) / chartScale;
   const remainingAmountSize = isSmallScreen
-    ? Math.min(14, centerSizingRadius * 0.2)
-    : Math.min(18, totalAmountSize * 0.68);
-  const maxCenterTextWidth = centerSizingRadius * 0.7;
-  const totalLabel = createCenterLine("Totalt fördelat", "chart-center-label", centerLabelSize);
+    ? Math.min(12, centerSizingRadius * 0.18)
+    : Math.min(16, totalAmountSize * 0.72);
+  const maxCenterTextWidth = centerSizingRadius * 0.92;
   const totalAmount = createCenterLine(
     formattedTotal,
     "chart-center-amount",
     totalAmountSize,
   );
-  const remainingLabel = createCenterLine("Återstår", "chart-center-label", centerLabelSize);
-  const remainingAmount = createCenterLine(
-    formattedRemaining,
-    "chart-center-amount",
+  const remainingLine = createCenterLine(
+    "Återstår: ",
+    "chart-center-balance",
     remainingAmountSize,
   );
-  chartTotal.setAttribute("y", "0");
-  chartBalance.setAttribute("y", "0");
-  chartTotal.append(totalLabel, totalAmount);
-  chartBalance.append(remainingLabel, remainingAmount);
+  const remainingAmount = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+  remainingAmount.classList.add("chart-center-amount");
+  remainingAmount.textContent = formattedRemaining;
+  remainingLine.append(remainingAmount);
+  remainingLine.classList.toggle("is-negative", remaining < 0);
+  chartCenter.append(totalAmount, remainingLine);
 
   const centerLines = [
-    { line: totalLabel, preferredSize: centerLabelSize },
     { line: totalAmount, preferredSize: totalAmountSize },
-    { line: remainingLabel, preferredSize: centerLabelSize },
-    { line: remainingAmount, preferredSize: remainingAmountSize },
+    { line: remainingLine, preferredSize: remainingAmountSize },
   ];
 
   function fitCenterLine(line, preferredSize) {
@@ -646,17 +660,8 @@ function renderChart(total, remaining) {
   const fittedSizes = centerLines.map(({ line, preferredSize }) => (
     fitCenterLine(line, preferredSize)
   ));
-  fittedSizes[3] = Math.min(fittedSizes[3], fittedSizes[1] * 0.9);
-  const labelSize = Math.min(
-    fittedSizes[0],
-    fittedSizes[2],
-    fittedSizes[1] * 0.75,
-    fittedSizes[3] * 0.75,
-  );
-  fittedSizes[0] = labelSize;
-  fittedSizes[2] = labelSize;
-  const centerGap = (size) => size * 0.25;
-  const sectionGap = (size) => size * 0.6;
+  fittedSizes[1] = Math.min(fittedSizes[1], fittedSizes[0] * 0.78);
+  const sectionGap = (size) => size * 0.5;
   const maxCenterHeight = centerSizingRadius * 0.86;
 
   function layoutCenterText(scale) {
@@ -668,19 +673,13 @@ function renderChart(total, remaining) {
       const bounds = line.getBBox();
       return { top: bounds.y, height: bounds.height };
     });
-    const scaledLabelSize = fittedSizes[0] * scale;
-    const gaps = [
-      centerGap(scaledLabelSize),
-      sectionGap(scaledLabelSize),
-      centerGap(scaledLabelSize),
-    ];
     const blockHeight = lineMetrics.reduce((height, metric) => height + metric.height, 0)
-      + gaps.reduce((totalGap, gap) => totalGap + gap, 0);
+      + sectionGap(fittedSizes[0] * scale);
     let nextLineTop = centerY - blockHeight / 2;
 
     centerLines.forEach(({ line }, index) => {
       line.setAttribute("y", String(nextLineTop - lineMetrics[index].top));
-      nextLineTop += lineMetrics[index].height + (gaps[index] || 0);
+      nextLineTop += lineMetrics[index].height + (index === 0 ? sectionGap(fittedSizes[0] * scale) : 0);
     });
 
     const bounds = centerLines.map(({ line }) => line.getBBox());
@@ -712,9 +711,17 @@ function renderChart(total, remaining) {
     layoutCenterText(lowerBound);
   }
 
-  function activateDataLabel(index) {
-    chartLabels.querySelector(".is-active")?.classList.remove("is-active");
-    chartLabels.querySelector(`[data-category-index="${index}"]`)?.classList.add("is-active");
+  let selectedDataLabelIndex = null;
+  let hoveredDataLabelIndex = null;
+  let focusedDataLabelIndex = null;
+  function updateActiveDataLabel() {
+    chartLabels.querySelectorAll(".chart-data-label.is-active").forEach((label) => {
+      label.classList.remove("is-active");
+    });
+    const activeIndex = hoveredDataLabelIndex ?? focusedDataLabelIndex ?? selectedDataLabelIndex;
+    if (activeIndex !== null) {
+      chartLabels.querySelector(`[data-category-index="${activeIndex}"]`)?.classList.add("is-active");
+    }
   }
 
   function drawLeader(entry, points) {
@@ -996,18 +1003,42 @@ function renderChart(total, remaining) {
     slice.classList.add("chart-slice");
     slice.setAttribute("tabindex", "0");
     slice.setAttribute("role", "button");
+    const amountText = currencyFormatter.format(category.amount);
+    const percentageText = chartPercentageFormatter.format(percentage);
     slice.setAttribute(
       "aria-label",
-      `${category.name}: ${currencyFormatter.format(category.amount)}`,
+      `${category.name}: ${amountText}, ${percentageText} %`,
     );
-    const showDetails = () => activateDataLabel(index);
-    slice.addEventListener("pointerenter", showDetails);
-    slice.addEventListener("focus", showDetails);
-    slice.addEventListener("click", showDetails);
+    const tooltip = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    tooltip.textContent = `${category.name}: ${amountText} (${percentageText} %)`;
+    slice.append(tooltip);
+    slice.addEventListener("pointerenter", () => {
+      hoveredDataLabelIndex = index;
+      updateActiveDataLabel();
+    });
+    slice.addEventListener("pointerleave", () => {
+      if (hoveredDataLabelIndex !== index) return;
+      hoveredDataLabelIndex = null;
+      updateActiveDataLabel();
+    });
+    slice.addEventListener("focus", () => {
+      focusedDataLabelIndex = index;
+      updateActiveDataLabel();
+    });
+    slice.addEventListener("blur", () => {
+      if (focusedDataLabelIndex !== index) return;
+      focusedDataLabelIndex = null;
+      updateActiveDataLabel();
+    });
+    slice.addEventListener("click", () => {
+      selectedDataLabelIndex = index;
+      updateActiveDataLabel();
+    });
     slice.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        showDetails();
+        selectedDataLabelIndex = index;
+        updateActiveDataLabel();
       }
     });
     chartSlices.append(slice);
@@ -1063,7 +1094,7 @@ function applyBudgetSnapshot(snapshot) {
 
   currentAccountBalance = snapshot.accountBalance;
   currentAccountExpression = snapshot.accountExpression || null;
-  accountBalanceInput.value = String(currentAccountBalance);
+  setAccountBalanceInputValue(currentAccountBalance);
   categories = snapshot.categories.map((category) => ({
     name: category.name.trim(),
     amount: category.amount,
@@ -1107,7 +1138,7 @@ function renderCategories() {
     const amountInput = document.createElement("input");
     amountInput.type = "text";
     amountInput.inputMode = "text";
-    amountInput.value = String(category.amount);
+    amountInput.value = editableAmountFormatter.format(category.amount);
     amountInput.setAttribute("aria-label", `${category.name}, kronor`);
 
     const currency = document.createElement("span");
@@ -1233,22 +1264,30 @@ categoryForm.addEventListener("submit", (event) => {
 
 cancelCategoryButton.addEventListener("click", () => categoryDialog.close());
 accountBalanceInput.addEventListener("input", () => {
+  updateAccountBalanceInputSize();
   accountBalanceInput.setCustomValidity("");
   accountBalanceInput.removeAttribute("aria-invalid");
 });
-const commitAccountBalance = () => commitAmountInput(
-  accountBalanceInput,
-  currentAccountBalance,
-  currentAccountExpression,
-  (amount, expression) => {
-    currentAccountBalance = amount;
-    currentAccountExpression = expression;
-    accountBalanceInput.value = String(amount);
-    handleBudgetChange();
-  },
-);
+const commitAccountBalance = () => {
+  const committed = commitAmountInput(
+    accountBalanceInput,
+    currentAccountBalance,
+    currentAccountExpression,
+    (amount, expression) => {
+      currentAccountBalance = amount;
+      currentAccountExpression = expression;
+      setAccountBalanceInputValue(amount);
+      handleBudgetChange();
+    },
+  );
+  updateAccountBalanceInputSize();
+  return committed;
+};
 accountBalanceInput.addEventListener("focus", () => {
-  if (currentAccountExpression) accountBalanceInput.value = currentAccountExpression;
+  if (currentAccountExpression) {
+    accountBalanceInput.value = currentAccountExpression;
+    updateAccountBalanceInputSize();
+  }
 });
 accountBalanceInput.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
@@ -1274,6 +1313,7 @@ window.budgetApp = {
 };
 
 loadBudget();
+updateAccountBalanceInputSize();
 renderCategories();
 updateBudget();
 function updateChartSize() {

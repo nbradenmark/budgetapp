@@ -1,4 +1,4 @@
-const CACHE_NAME = "budget-app-v5";
+const CACHE_NAME = "budget-app-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -18,7 +18,12 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(APP_SHELL);
+        await cache.addAll(APP_SHELL.filter((asset) => asset !== "./app.js"));
+        const appScriptRequest = new Request(
+          new URL("./app.js", self.registration.scope),
+          { cache: "reload" },
+        );
+        await cache.add(appScriptRequest);
         try {
           const configResponse = await fetch("./supabase-config.js");
           if (configResponse.ok && configResponse.type === "basic") {
