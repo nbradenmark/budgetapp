@@ -584,9 +584,9 @@ function renderChart(total, remaining) {
   chartTotal.style.fontSize = `${parseFloat(summaryAmountStyle.fontSize) / chartScale}px`;
   chartTotal.style.fontWeight = summaryAmountStyle.fontWeight;
   chartTotal.style.letterSpacing = summaryAmountStyle.letterSpacing;
-  const formattedAccountBalance = centerCurrencyFormatter.format(currentAccountBalance);
+  const formattedTotal = centerCurrencyFormatter.format(total);
   const formattedRemaining = centerCurrencyFormatter.format(remaining);
-  chartTotal.setAttribute("aria-label", `På kontot: ${formattedAccountBalance}`);
+  chartTotal.setAttribute("aria-label", `Totalt fördelat: ${formattedTotal}`);
   chartBalance.setAttribute("aria-label", `Återstår: ${formattedRemaining}`);
   chartBalance.replaceChildren();
   chartTotal.replaceChildren();
@@ -601,18 +601,18 @@ function renderChart(total, remaining) {
   }
 
   const centerLabelSize = isSmallScreen ? Math.min(8.5, centerSizingRadius * 0.12) : 9;
-  const accountAmountSize = isSmallScreen
+  const totalAmountSize = isSmallScreen
     ? Math.min(15, centerSizingRadius * 0.22)
     : parseFloat(summaryAmountStyle.fontSize) / chartScale;
   const remainingAmountSize = isSmallScreen
     ? Math.min(14, centerSizingRadius * 0.2)
-    : Math.min(18, accountAmountSize * 0.68);
+    : Math.min(18, totalAmountSize * 0.68);
   const maxCenterTextWidth = centerSizingRadius * 0.7;
-  const accountLabel = createCenterLine("På kontot", "chart-center-label", centerLabelSize);
-  const accountAmount = createCenterLine(
-    formattedAccountBalance,
+  const totalLabel = createCenterLine("Totalt fördelat", "chart-center-label", centerLabelSize);
+  const totalAmount = createCenterLine(
+    formattedTotal,
     "chart-center-amount",
-    accountAmountSize,
+    totalAmountSize,
   );
   const remainingLabel = createCenterLine("Återstår", "chart-center-label", centerLabelSize);
   const remainingAmount = createCenterLine(
@@ -620,12 +620,21 @@ function renderChart(total, remaining) {
     "chart-center-amount",
     remainingAmountSize,
   );
-  chartTotal.setAttribute("y", String(centerY));
-  chartBalance.setAttribute("y", String(centerY));
-  chartTotal.append(accountLabel, accountAmount);
+  chartTotal.setAttribute("y", "0");
+  chartBalance.setAttribute("y", "0");
+  chartTotal.append(totalLabel, totalAmount);
   chartBalance.append(remainingLabel, remainingAmount);
 
-  function fitCenterAmount(line, preferredSize) {
+  const centerLines = [
+    { line: totalLabel, preferredSize: centerLabelSize },
+    { line: totalAmount, preferredSize: totalAmountSize },
+    { line: remainingLabel, preferredSize: centerLabelSize },
+    { line: remainingAmount, preferredSize: remainingAmountSize },
+  ];
+
+  function fitCenterLine(line, preferredSize) {
+    line.setAttribute("y", "0");
+    line.setAttribute("font-size", String(preferredSize));
     const textWidth = line.getBBox().width;
     const fittedSize = textWidth > maxCenterTextWidth
       ? preferredSize * maxCenterTextWidth / textWidth
@@ -634,43 +643,74 @@ function renderChart(total, remaining) {
     return fittedSize;
   }
 
-  let fittedLabelSize = centerLabelSize;
-  let fittedAccountSize = fitCenterAmount(accountAmount, accountAmountSize);
-  let fittedRemainingSize = fitCenterAmount(remainingAmount, remainingAmountSize);
-  const centerGap = fittedLabelSize * 0.4;
-  const centerBlockHeight = (
-    fittedLabelSize * 2.3
-    + fittedAccountSize * 1.15
-    + fittedRemainingSize * 1.15
-    + centerGap
+  const fittedSizes = centerLines.map(({ line, preferredSize }) => (
+    fitCenterLine(line, preferredSize)
+  ));
+  fittedSizes[3] = Math.min(fittedSizes[3], fittedSizes[1] * 0.9);
+  const labelSize = Math.min(
+    fittedSizes[0],
+    fittedSizes[2],
+    fittedSizes[1] * 0.75,
+    fittedSizes[3] * 0.75,
   );
+  fittedSizes[0] = labelSize;
+  fittedSizes[2] = labelSize;
+  const centerGap = (size) => size * 0.25;
+  const sectionGap = (size) => size * 0.6;
   const maxCenterHeight = centerSizingRadius * 0.86;
-  const verticalScale = Math.min(1, maxCenterHeight / centerBlockHeight);
-  fittedLabelSize *= verticalScale;
-  fittedAccountSize *= verticalScale;
-  fittedRemainingSize *= verticalScale;
-  accountLabel.setAttribute("font-size", String(fittedLabelSize));
-  remainingLabel.setAttribute("font-size", String(fittedLabelSize));
-  accountAmount.setAttribute("font-size", String(fittedAccountSize));
-  remainingAmount.setAttribute("font-size", String(fittedRemainingSize));
 
-  const labelLineHeight = fittedLabelSize * 1.15;
-  const accountLineHeight = fittedAccountSize * 1.15;
-  const remainingLineHeight = fittedRemainingSize * 1.15;
-  const fittedCenterGap = fittedLabelSize * 0.4;
-  const fittedCenterHeight = labelLineHeight
-    + accountLineHeight
-    + fittedCenterGap
-    + labelLineHeight
-    + remainingLineHeight;
-  const firstLabelY = centerY - fittedCenterHeight / 2 + fittedLabelSize;
-  const accountAmountY = firstLabelY + labelLineHeight;
-  const remainingLabelY = accountAmountY + accountLineHeight + fittedCenterGap;
-  const remainingAmountY = remainingLabelY + labelLineHeight;
-  accountLabel.setAttribute("y", String(firstLabelY));
-  accountAmount.setAttribute("y", String(accountAmountY));
-  remainingLabel.setAttribute("y", String(remainingLabelY));
-  remainingAmount.setAttribute("y", String(remainingAmountY));
+  function layoutCenterText(scale) {
+    centerLines.forEach(({ line }, index) => {
+      line.setAttribute("font-size", String(fittedSizes[index] * scale));
+      line.setAttribute("y", "0");
+    });
+    const lineMetrics = centerLines.map(({ line }) => {
+      const bounds = line.getBBox();
+      return { top: bounds.y, height: bounds.height };
+    });
+    const scaledLabelSize = fittedSizes[0] * scale;
+    const gaps = [
+      centerGap(scaledLabelSize),
+      sectionGap(scaledLabelSize),
+      centerGap(scaledLabelSize),
+    ];
+    const blockHeight = lineMetrics.reduce((height, metric) => height + metric.height, 0)
+      + gaps.reduce((totalGap, gap) => totalGap + gap, 0);
+    let nextLineTop = centerY - blockHeight / 2;
+
+    centerLines.forEach(({ line }, index) => {
+      line.setAttribute("y", String(nextLineTop - lineMetrics[index].top));
+      nextLineTop += lineMetrics[index].height + (gaps[index] || 0);
+    });
+
+    const bounds = centerLines.map(({ line }) => line.getBBox());
+    const maxCornerDistance = Math.max(...bounds.flatMap((box) => [
+      [box.x, box.y],
+      [box.x + box.width, box.y],
+      [box.x, box.y + box.height],
+      [box.x + box.width, box.y + box.height],
+    ].map(([x, y]) => Math.hypot(x - centerX, y - centerY))));
+
+    return {
+      fits: blockHeight <= maxCenterHeight && maxCornerDistance <= innerRadius - 0.5,
+      blockHeight,
+      maxCornerDistance,
+    };
+  }
+
+  let scale = 1;
+  let layout = layoutCenterText(scale);
+  if (!layout.fits) {
+    let lowerBound = 0;
+    let upperBound = scale;
+    for (let iteration = 0; iteration < 14; iteration += 1) {
+      scale = (lowerBound + upperBound) / 2;
+      layout = layoutCenterText(scale);
+      if (layout.fits) lowerBound = scale;
+      else upperBound = scale;
+    }
+    layoutCenterText(lowerBound);
+  }
 
   function activateDataLabel(index) {
     chartLabels.querySelector(".is-active")?.classList.remove("is-active");
