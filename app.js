@@ -284,8 +284,14 @@ function polarToCartesian(centerX, centerY, radius, angle) {
   };
 }
 
-function createSlicePath(centerX, centerY, outerRadius, startAngle, endAngle) {
-  const innerRadius = outerRadius * 0.5;
+function createSlicePath(
+  centerX,
+  centerY,
+  outerRadius,
+  startAngle,
+  endAngle,
+  innerRadius = outerRadius * 0.5,
+) {
   const outerStart = polarToCartesian(centerX, centerY, outerRadius, startAngle);
   const outerEnd = polarToCartesian(centerX, centerY, outerRadius, endAngle);
   const innerEnd = polarToCartesian(centerX, centerY, innerRadius, endAngle);
@@ -337,13 +343,16 @@ function renderChart(total, remaining) {
   lastChartWidth = width;
   const isSmallScreen = width < 640;
   const padding = 6;
-  const mobileOuterRadius = Math.max(58, Math.min(84, width * 0.22));
+  const mobileBaseRadius = Math.max(58, Math.min(84, width * 0.22));
+  const mobileOuterRadius = mobileBaseRadius * (width < 300 ? 1.1 : 1.15);
   const labelWidth = isSmallScreen
     ? Math.max(56, (width - 2 * mobileOuterRadius - 20) / 2)
     : Math.min(140, (width - 48) / 2);
   const outerRadius = isSmallScreen
     ? mobileOuterRadius
     : Math.max(60, Math.min(263, (width - 2 * labelWidth - 32) / 2));
+  const innerRadius = isSmallScreen ? mobileBaseRadius * 0.5 : outerRadius * 0.5;
+  const centerSizingRadius = isSmallScreen ? mobileBaseRadius : outerRadius;
   const textScaleRadius = isSmallScreen
     ? outerRadius
     : Math.max(60, Math.min(210, (width - 2 * Math.min(180, (width - 48) / 2) - 32) / 2));
@@ -391,6 +400,7 @@ function renderChart(total, remaining) {
       preferredSide,
       anchor,
       lines,
+      labelHeight: lines.length * lineHeight + 2,
     };
   });
 
@@ -561,8 +571,8 @@ function renderChart(total, remaining) {
   chartSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   chartBackground.setAttribute("cx", String(centerX));
   chartBackground.setAttribute("cy", String(centerY));
-  chartBackground.setAttribute("r", String(outerRadius * 0.75));
-  chartBackground.setAttribute("stroke-width", String(outerRadius * 0.5));
+  chartBackground.setAttribute("r", String((outerRadius + innerRadius) / 2));
+  chartBackground.setAttribute("stroke-width", String(outerRadius - innerRadius));
   chartTotal.setAttribute("x", String(centerX));
   chartTotal.setAttribute("text-anchor", "middle");
   chartBalance.setAttribute("x", String(centerX));
@@ -590,14 +600,14 @@ function renderChart(total, remaining) {
     return line;
   }
 
-  const centerLabelSize = isSmallScreen ? Math.min(8.5, outerRadius * 0.12) : 9;
+  const centerLabelSize = isSmallScreen ? Math.min(8.5, centerSizingRadius * 0.12) : 9;
   const accountAmountSize = isSmallScreen
-    ? Math.min(15, outerRadius * 0.22)
+    ? Math.min(15, centerSizingRadius * 0.22)
     : parseFloat(summaryAmountStyle.fontSize) / chartScale;
   const remainingAmountSize = isSmallScreen
-    ? Math.min(14, outerRadius * 0.2)
+    ? Math.min(14, centerSizingRadius * 0.2)
     : Math.min(18, accountAmountSize * 0.68);
-  const maxCenterTextWidth = outerRadius * 0.7;
+  const maxCenterTextWidth = centerSizingRadius * 0.7;
   const accountLabel = createCenterLine("På kontot", "chart-center-label", centerLabelSize);
   const accountAmount = createCenterLine(
     formattedAccountBalance,
@@ -634,7 +644,7 @@ function renderChart(total, remaining) {
     + fittedRemainingSize * 1.15
     + centerGap
   );
-  const maxCenterHeight = outerRadius * 0.86;
+  const maxCenterHeight = centerSizingRadius * 0.86;
   const verticalScale = Math.min(1, maxCenterHeight / centerBlockHeight);
   fittedLabelSize *= verticalScale;
   fittedAccountSize *= verticalScale;
@@ -780,12 +790,14 @@ function renderChart(total, remaining) {
   Object.entries(verticalEntries).forEach(([side, sideEntries]) => {
     const top = padding + labelHeight * 1.5 + 6;
     const bottom = height - padding - labelHeight * 1.5 - 6;
-    const spacing = labelHeight + 6;
     const yPositions = sideEntries.map((entry) => (
       Math.min(bottom, Math.max(top, centerY + entry.anchor.y * outerRadius))
     ));
 
     for (let position = 1; position < yPositions.length; position += 1) {
+      const spacing = isSmallScreen
+        ? (sideEntries[position - 1].labelHeight + sideEntries[position].labelHeight) / 2 + 6
+        : labelHeight + 6;
       yPositions[position] = Math.max(yPositions[position], yPositions[position - 1] + spacing);
     }
 
@@ -797,6 +809,9 @@ function renderChart(total, remaining) {
     }
 
     for (let position = yPositions.length - 2; position >= 0; position -= 1) {
+      const spacing = isSmallScreen
+        ? (sideEntries[position].labelHeight + sideEntries[position + 1].labelHeight) / 2 + 6
+        : labelHeight + 6;
       yPositions[position] = Math.min(yPositions[position], yPositions[position + 1] - spacing);
     }
 
@@ -924,12 +939,15 @@ function renderChart(total, remaining) {
     if (entries.length === 1) {
       slice.setAttribute("cx", String(centerX));
       slice.setAttribute("cy", String(centerY));
-      slice.setAttribute("r", String(outerRadius * 0.75));
+      slice.setAttribute("r", String((outerRadius + innerRadius) / 2));
       slice.setAttribute("fill", "none");
       slice.setAttribute("stroke", color);
-      slice.setAttribute("stroke-width", String(outerRadius * 0.5));
+      slice.setAttribute("stroke-width", String(outerRadius - innerRadius));
     } else {
-      slice.setAttribute("d", createSlicePath(centerX, centerY, outerRadius, startAngle, endAngle));
+      slice.setAttribute(
+        "d",
+        createSlicePath(centerX, centerY, outerRadius, startAngle, endAngle, innerRadius),
+      );
       slice.setAttribute("fill", color);
       slice.setAttribute("stroke", "#ffffff");
       slice.setAttribute("stroke-width", String(Math.max(0.75, outerRadius * 0.015)));
