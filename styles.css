@@ -647,6 +647,14 @@ h2 {
   font-weight: 700;
 }
 
+.chart-center-label {
+  font-weight: 500;
+}
+
+.chart-center-amount {
+  font-weight: 700;
+}
+
 .chart-center-balance {
   fill: var(--green);
   font-size: 7.5px;

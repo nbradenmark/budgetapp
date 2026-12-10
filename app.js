@@ -39,6 +39,12 @@ const currencyFormatter = new Intl.NumberFormat("sv-SE", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
+const centerCurrencyFormatter = new Intl.NumberFormat("sv-SE", {
+  style: "currency",
+  currency: "SEK",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const month = new Intl.DateTimeFormat("sv-SE", { month: "long" }).format(new Date());
 pageTitle.textContent = `Utgifter ${month}`;
 document.title = pageTitle.textContent;
@@ -331,7 +337,7 @@ function renderChart(total, remaining) {
   lastChartWidth = width;
   const isSmallScreen = width < 640;
   const padding = 6;
-  const mobileOuterRadius = Math.max(46, Math.min(68, width * 0.19));
+  const mobileOuterRadius = Math.max(58, Math.min(84, width * 0.22));
   const labelWidth = isSmallScreen
     ? Math.max(56, (width - 2 * mobileOuterRadius - 20) / 2)
     : Math.min(140, (width - 48) / 2);
@@ -342,7 +348,7 @@ function renderChart(total, remaining) {
     ? outerRadius
     : Math.max(60, Math.min(210, (width - 2 * Math.min(180, (width - 48) / 2) - 32) / 2));
   const fontSize = isSmallScreen
-    ? Math.max(9, Math.min(11, width * 0.032))
+    ? Math.max(8, Math.min(10, width * 0.029))
     : Math.min(15, textScaleRadius * 0.12);
   const lineHeight = Math.ceil(fontSize * (isSmallScreen ? 11 / 9 : 14 / 12));
   const maxCharacters = Math.max(5, Math.floor((labelWidth - 8) / (fontSize * 0.62)));
@@ -362,7 +368,7 @@ function renderChart(total, remaining) {
     const nameLines = wrapChartLabel(
       category.icon ? `${category.icon} ${category.name}` : category.name,
       maxCharacters,
-      !isSmallScreen,
+      false,
     );
     const amountLines = wrapChartLabel(
       currencyFormatter.format(category.amount),
@@ -558,7 +564,9 @@ function renderChart(total, remaining) {
   chartBackground.setAttribute("r", String(outerRadius * 0.75));
   chartBackground.setAttribute("stroke-width", String(outerRadius * 0.5));
   chartTotal.setAttribute("x", String(centerX));
-  chartTotal.setAttribute("y", String(centerY - 6));
+  chartTotal.setAttribute("text-anchor", "middle");
+  chartBalance.setAttribute("x", String(centerX));
+  chartBalance.setAttribute("text-anchor", "middle");
   const summaryAmountStyle = window.getComputedStyle(allocatedTotal);
   const chartScale = chartLayout.clientWidth > 0
     ? document.querySelector("#budget-chart").getBoundingClientRect().width / width
@@ -566,57 +574,93 @@ function renderChart(total, remaining) {
   chartTotal.style.fontSize = `${parseFloat(summaryAmountStyle.fontSize) / chartScale}px`;
   chartTotal.style.fontWeight = summaryAmountStyle.fontWeight;
   chartTotal.style.letterSpacing = summaryAmountStyle.letterSpacing;
-  const formattedTotal = currencyFormatter.format(total);
-  chartTotal.setAttribute("aria-label", formattedTotal);
-  chartTotal.textContent = formattedTotal;
-  const chartTotalFontSize = parseFloat(chartTotal.style.fontSize);
-  const maxTotalWidth = outerRadius * (isSmallScreen ? 0.88 : 1.08);
-  const totalParts = formattedTotal.split(/\s+/);
-  const chartTotalLines = chartTotal.getBBox().width > maxTotalWidth && totalParts.length > 2
-    ? [
-      totalParts.slice(0, -2).join(" "),
-      `${totalParts[totalParts.length - 2]} ${totalParts[totalParts.length - 1]}`,
-    ]
-    : [formattedTotal];
-  if (chartTotalLines.length > 1) {
-    const lineStep = chartTotalFontSize * 1.32;
-    const totalBaselineY = centerY + chartTotalFontSize * 0.45;
-    chartTotal.replaceChildren();
-    chartTotalLines.forEach((line, index) => {
-      const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-      tspan.setAttribute("x", String(centerX));
-      tspan.setAttribute(
-        "y",
-        String(totalBaselineY - (chartTotalLines.length - 1) * lineStep / 2 + index * lineStep),
-      );
-      tspan.textContent = line;
-      chartTotal.append(tspan);
-    });
-  }
-  if (isSmallScreen) {
-    const totalWidth = chartTotal.getBBox().width;
-    if (totalWidth > maxTotalWidth) {
-      chartTotal.style.fontSize = `${chartTotalFontSize * maxTotalWidth / totalWidth}px`;
-    }
-  }
-  const formattedBalance = `Återstår: ${currencyFormatter.format(remaining)}`;
-  const balanceLines = wrapChartLabel(
-    formattedBalance,
-    Math.max(5, Math.floor(outerRadius / (fontSize * 0.58))),
-    !isSmallScreen,
-  );
+  const formattedAccountBalance = centerCurrencyFormatter.format(currentAccountBalance);
+  const formattedRemaining = centerCurrencyFormatter.format(remaining);
+  chartTotal.setAttribute("aria-label", `På kontot: ${formattedAccountBalance}`);
+  chartBalance.setAttribute("aria-label", `Återstår: ${formattedRemaining}`);
   chartBalance.replaceChildren();
-  chartBalance.setAttribute("aria-label", formattedBalance);
-  chartBalance.setAttribute("x", String(centerX));
-  chartBalance.setAttribute("y", String(centerY + outerRadius * 0.19));
-  chartBalance.style.fontSize = `${fontSize}px`;
-  balanceLines.forEach((line, index) => {
-    const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-    tspan.setAttribute("x", String(centerX));
-    if (index > 0) tspan.setAttribute("dy", String(lineHeight));
-    tspan.textContent = line;
-    chartBalance.append(tspan);
-  });
+  chartTotal.replaceChildren();
+
+  function createCenterLine(text, className, size) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+    line.classList.add(className);
+    line.setAttribute("x", String(centerX));
+    line.setAttribute("font-size", String(size));
+    line.textContent = text;
+    return line;
+  }
+
+  const centerLabelSize = isSmallScreen ? Math.min(8.5, outerRadius * 0.12) : 9;
+  const accountAmountSize = isSmallScreen
+    ? Math.min(15, outerRadius * 0.22)
+    : parseFloat(summaryAmountStyle.fontSize) / chartScale;
+  const remainingAmountSize = isSmallScreen
+    ? Math.min(14, outerRadius * 0.2)
+    : Math.min(18, accountAmountSize * 0.68);
+  const maxCenterTextWidth = outerRadius * 0.7;
+  const accountLabel = createCenterLine("På kontot", "chart-center-label", centerLabelSize);
+  const accountAmount = createCenterLine(
+    formattedAccountBalance,
+    "chart-center-amount",
+    accountAmountSize,
+  );
+  const remainingLabel = createCenterLine("Återstår", "chart-center-label", centerLabelSize);
+  const remainingAmount = createCenterLine(
+    formattedRemaining,
+    "chart-center-amount",
+    remainingAmountSize,
+  );
+  chartTotal.setAttribute("y", String(centerY));
+  chartBalance.setAttribute("y", String(centerY));
+  chartTotal.append(accountLabel, accountAmount);
+  chartBalance.append(remainingLabel, remainingAmount);
+
+  function fitCenterAmount(line, preferredSize) {
+    const textWidth = line.getBBox().width;
+    const fittedSize = textWidth > maxCenterTextWidth
+      ? preferredSize * maxCenterTextWidth / textWidth
+      : preferredSize;
+    line.setAttribute("font-size", String(fittedSize));
+    return fittedSize;
+  }
+
+  let fittedLabelSize = centerLabelSize;
+  let fittedAccountSize = fitCenterAmount(accountAmount, accountAmountSize);
+  let fittedRemainingSize = fitCenterAmount(remainingAmount, remainingAmountSize);
+  const centerGap = fittedLabelSize * 0.4;
+  const centerBlockHeight = (
+    fittedLabelSize * 2.3
+    + fittedAccountSize * 1.15
+    + fittedRemainingSize * 1.15
+    + centerGap
+  );
+  const maxCenterHeight = outerRadius * 0.86;
+  const verticalScale = Math.min(1, maxCenterHeight / centerBlockHeight);
+  fittedLabelSize *= verticalScale;
+  fittedAccountSize *= verticalScale;
+  fittedRemainingSize *= verticalScale;
+  accountLabel.setAttribute("font-size", String(fittedLabelSize));
+  remainingLabel.setAttribute("font-size", String(fittedLabelSize));
+  accountAmount.setAttribute("font-size", String(fittedAccountSize));
+  remainingAmount.setAttribute("font-size", String(fittedRemainingSize));
+
+  const labelLineHeight = fittedLabelSize * 1.15;
+  const accountLineHeight = fittedAccountSize * 1.15;
+  const remainingLineHeight = fittedRemainingSize * 1.15;
+  const fittedCenterGap = fittedLabelSize * 0.4;
+  const fittedCenterHeight = labelLineHeight
+    + accountLineHeight
+    + fittedCenterGap
+    + labelLineHeight
+    + remainingLineHeight;
+  const firstLabelY = centerY - fittedCenterHeight / 2 + fittedLabelSize;
+  const accountAmountY = firstLabelY + labelLineHeight;
+  const remainingLabelY = accountAmountY + accountLineHeight + fittedCenterGap;
+  const remainingAmountY = remainingLabelY + labelLineHeight;
+  accountLabel.setAttribute("y", String(firstLabelY));
+  accountAmount.setAttribute("y", String(accountAmountY));
+  remainingLabel.setAttribute("y", String(remainingLabelY));
+  remainingAmount.setAttribute("y", String(remainingAmountY));
 
   function activateDataLabel(index) {
     chartLabels.querySelector(".is-active")?.classList.remove("is-active");
@@ -818,7 +862,7 @@ function renderChart(total, remaining) {
         if (overlapX <= 0 || overlapY <= 0) continue;
 
         const candidates = [first, second]
-          .map((record) => {
+          .flatMap((record) => {
             const bounds = record.group.getBBox();
             const shiftX = record.side === "left"
               ? -(overlapX + 2)
@@ -838,7 +882,24 @@ function renderChart(total, remaining) {
                   ? bounds.y - padding
                   : height - padding - bounds.y - bounds.height;
             const required = shiftX ? Math.abs(shiftX) : Math.abs(shiftY);
-            return { record, shiftX, shiftY, available, required };
+            const options = [{ record, shiftX, shiftY, available, required }];
+
+            if (record.side === "top" || record.side === "bottom") {
+              const other = record === first ? secondBounds : firstBounds;
+              const direction = bounds.x + bounds.width / 2 < other.x + other.width / 2 ? -1 : 1;
+              const horizontalShift = direction * (overlapX + 2);
+              options.push({
+                record,
+                shiftX: horizontalShift,
+                shiftY: 0,
+                available: direction < 0
+                  ? bounds.x - padding
+                  : width - padding - bounds.x - bounds.width,
+                required: Math.abs(horizontalShift),
+              });
+            }
+
+            return options;
           })
           .filter((candidate) => candidate.available >= candidate.required)
           .sort((left, right) => left.required - right.required);
@@ -853,20 +914,6 @@ function renderChart(total, remaining) {
     }
 
     if (!movedLabel) break;
-  }
-
-  if (chartTotalLines.length > 1) {
-    const labelsBottom = Math.max(
-      centerY + outerRadius,
-      ...labelRecords.map(({ group }) => {
-        const bounds = group.getBBox();
-        return bounds.y + bounds.height;
-      }),
-    );
-    const balanceY = labelsBottom + lineHeight;
-    chartBalance.setAttribute("y", String(balanceY));
-    height = balanceY + (balanceLines.length - 1) * lineHeight + fontSize * 1.1;
-    chartSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   }
 
   entries.forEach((entry) => {
