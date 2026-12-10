@@ -295,12 +295,12 @@ function createSlicePath(centerX, centerY, outerRadius, startAngle, endAngle) {
   ].join(" ");
 }
 
-function wrapChartLabel(value, maxCharacters) {
+function wrapChartLabel(value, maxCharacters, breakLongWords = true) {
   const lines = [];
   let line = "";
 
   String(value).split(/\s+/).forEach((word) => {
-    while (word.length > maxCharacters) {
+    while (breakLongWords && word.length > maxCharacters) {
       if (line) {
         lines.push(line);
         line = "";
@@ -331,17 +331,18 @@ function renderChart(total, remaining) {
   lastChartWidth = width;
   const isSmallScreen = width < 640;
   const padding = 6;
+  const mobileOuterRadius = Math.max(46, Math.min(68, width * 0.19));
   const labelWidth = isSmallScreen
-    ? Math.min(120, Math.max(56, (width - 192) / 2))
+    ? Math.max(56, (width - 2 * mobileOuterRadius - 20) / 2)
     : Math.min(140, (width - 48) / 2);
   const outerRadius = isSmallScreen
-    ? Math.max(40, Math.min(150, (width - 2 * labelWidth - 32) / 2))
+    ? mobileOuterRadius
     : Math.max(60, Math.min(263, (width - 2 * labelWidth - 32) / 2));
   const textScaleRadius = isSmallScreen
-    ? Math.max(40, Math.min(108, (width - 2 * Math.min(120, Math.max(64, (width - 176) / 2)) - 20) / 2))
+    ? outerRadius
     : Math.max(60, Math.min(210, (width - 2 * Math.min(180, (width - 48) / 2) - 32) / 2));
   const fontSize = isSmallScreen
-    ? Math.max(8, textScaleRadius * 0.19)
+    ? Math.max(9, Math.min(11, width * 0.032))
     : Math.min(15, textScaleRadius * 0.12);
   const lineHeight = Math.ceil(fontSize * (isSmallScreen ? 11 / 9 : 14 / 12));
   const maxCharacters = Math.max(5, Math.floor((labelWidth - 8) / (fontSize * 0.62)));
@@ -361,8 +362,13 @@ function renderChart(total, remaining) {
     const nameLines = wrapChartLabel(
       category.icon ? `${category.icon} ${category.name}` : category.name,
       maxCharacters,
+      !isSmallScreen,
     );
-    const amountLines = wrapChartLabel(currencyFormatter.format(category.amount), maxCharacters);
+    const amountLines = wrapChartLabel(
+      currencyFormatter.format(category.amount),
+      maxCharacters,
+      !isSmallScreen,
+    );
     const lines = [
       ...nameLines.map((text) => ({ text, kind: "name" })),
       ...amountLines.map((text) => ({ text, kind: "amount" })),
@@ -564,8 +570,9 @@ function renderChart(total, remaining) {
   chartTotal.setAttribute("aria-label", formattedTotal);
   chartTotal.textContent = formattedTotal;
   const chartTotalFontSize = parseFloat(chartTotal.style.fontSize);
+  const maxTotalWidth = outerRadius * (isSmallScreen ? 0.88 : 1.08);
   const totalParts = formattedTotal.split(/\s+/);
-  const chartTotalLines = chartTotal.getBBox().width > outerRadius * 1.08 && totalParts.length > 2
+  const chartTotalLines = chartTotal.getBBox().width > maxTotalWidth && totalParts.length > 2
     ? [
       totalParts.slice(0, -2).join(" "),
       `${totalParts[totalParts.length - 2]} ${totalParts[totalParts.length - 1]}`,
@@ -586,10 +593,17 @@ function renderChart(total, remaining) {
       chartTotal.append(tspan);
     });
   }
+  if (isSmallScreen) {
+    const totalWidth = chartTotal.getBBox().width;
+    if (totalWidth > maxTotalWidth) {
+      chartTotal.style.fontSize = `${chartTotalFontSize * maxTotalWidth / totalWidth}px`;
+    }
+  }
   const formattedBalance = `Återstår: ${currencyFormatter.format(remaining)}`;
   const balanceLines = wrapChartLabel(
     formattedBalance,
     Math.max(5, Math.floor(outerRadius / (fontSize * 0.58))),
+    !isSmallScreen,
   );
   chartBalance.replaceChildren();
   chartBalance.setAttribute("aria-label", formattedBalance);
