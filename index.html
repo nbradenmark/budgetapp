@@ -140,7 +140,7 @@
         <article class="summary-card">
           <span class="card-label">På kontot</span>
           <div class="account-amount card-amount">
-            <input class="card-amount account-input" id="account-balance" aria-label="På kontot, kronor" type="text" inputmode="text" size="1" value="0">
+            <input class="card-amount account-input" id="account-balance" aria-label="På kontot, kronor" type="text" inputmode="decimal" size="1" value="0">
             <span aria-hidden="true">kr</span>
           </div>
           <span class="card-note">Tillgängligt att fördela</span>
@@ -168,55 +168,55 @@
         <div class="category-list" id="category-list">
           <label class="category-row">
             <span class="category-name"><span class="category-icon">🛒</span>Livsmedel</span>
-            <span class="amount-field"><input aria-label="Livsmedel, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Livsmedel, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">↻</span>Prenumerationer</span>
-            <span class="amount-field"><input aria-label="Prenumerationer, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Prenumerationer, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">🚋</span>Lokaltrafik</span>
-            <span class="amount-field"><input aria-label="Lokaltrafik, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Lokaltrafik, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">🍸</span>Bar</span>
-            <span class="amount-field"><input aria-label="Bar, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Bar, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">🎟</span>Nöjen</span>
-            <span class="amount-field"><input aria-label="Nöjen, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Nöjen, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">☕</span>Restaurang och café</span>
-            <span class="amount-field"><input aria-label="Restaurang och café, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Restaurang och café, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">✚</span>Hälsa och medicin</span>
-            <span class="amount-field"><input aria-label="Hälsa och medicin, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Hälsa och medicin, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">🍬</span>Snacks och godis</span>
-            <span class="amount-field"><input aria-label="Snacks och godis, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Snacks och godis, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">◈</span>Kläder</span>
-            <span class="amount-field"><input aria-label="Kläder, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Kläder, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">🎁</span>Presenter</span>
-            <span class="amount-field"><input aria-label="Presenter, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Presenter, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">✂</span>Klippning</span>
-            <span class="amount-field"><input aria-label="Klippning, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Klippning, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">⌂</span>Heminredning</span>
-            <span class="amount-field"><input aria-label="Heminredning, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Heminredning, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
           <label class="category-row">
             <span class="category-name"><span class="category-icon">☼</span>Semester</span>
-            <span class="amount-field"><input aria-label="Semester, kronor" type="text" inputmode="text" value="0"><span>kr</span></span>
+            <span class="amount-field"><input aria-label="Semester, kronor" type="text" inputmode="decimal" value="0"><span>kr</span></span>
           </label>
         </div>
       </section>
@@ -232,7 +232,7 @@
           <label class="dialog-field">
             <span>Startbelopp</span>
             <span class="dialog-amount">
-              <input id="new-category-amount" type="text" inputmode="text" value="0" required>
+              <input id="new-category-amount" type="text" inputmode="decimal" value="0" required>
               <span>kr</span>
             </span>
           </label>

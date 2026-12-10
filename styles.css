@@ -543,7 +543,7 @@ h2 {
   background: var(--surface-tint);
   color: #38322d;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   text-align: right;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -706,7 +706,7 @@ h2 {
   background: var(--surface-tint);
   color: #38322d;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .dialog-field > input:focus,

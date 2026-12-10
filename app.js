@@ -1137,7 +1137,7 @@ function renderCategories() {
 
     const amountInput = document.createElement("input");
     amountInput.type = "text";
-    amountInput.inputMode = "text";
+    amountInput.inputMode = "decimal";
     amountInput.value = editableAmountFormatter.format(category.amount);
     amountInput.setAttribute("aria-label", `${category.name}, kronor`);
 
