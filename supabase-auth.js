@@ -139,7 +139,7 @@
       return data[0] ?? null;
     },
 
-    async saveBudget(accountBalance, categories, expectedRow = null) {
+    async saveBudget(accountBalance, categories, expectedRow = null, accountExpression = null) {
       const { data: { session }, error: sessionError } = await client.auth.getSession();
       if (sessionError) throw sessionError;
       if (!session?.user) throw new Error("Du måste vara inloggad för att spara budgeten.");
@@ -156,7 +156,17 @@
 
       const budget = {
         account_balance: accountBalance,
-        categories: categories.map(({ name, amount, icon }) => ({ name, amount, icon })),
+        categories: [
+          ...categories.map(({ name, amount, icon, expression }) => ({
+            name,
+            amount,
+            icon,
+            ...(typeof expression === "string" ? { expression } : {}),
+          })),
+          ...(typeof accountExpression === "string" && accountExpression.length > 0
+            ? [{ _budgetMetadata: true, accountExpression }]
+            : []),
+        ],
       };
 
       if (expectedRow === null) {

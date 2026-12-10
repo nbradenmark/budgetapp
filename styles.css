@@ -1,15 +1,20 @@
 :root {
   color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #202a25;
-  background: #f5f7f5;
+  color: #302b27;
+  background: #fbf8f4;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --muted: #78827c;
-  --line: #e9ede9;
-  --green: #18764f;
-  --red: #c33b43;
+  --muted: #82786f;
+  --line: #eee5db;
+  --green: #647a4c;
+  --red: #b84d4b;
+  --accent: #b85b30;
+  --accent-dark: #a84f2c;
+  --focus: #bd6030;
+  --surface: #fffdfa;
+  --surface-tint: #fff7ef;
 }
 
 * {
@@ -90,9 +95,9 @@ body {
 .auth-card {
   width: min(100%, 400px);
   padding: 32px;
-  border: 1px solid #e8ece8;
+  border: 1px solid var(--line);
   border-radius: 18px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .auth-card > .brand-mark {
@@ -118,19 +123,19 @@ body {
   width: 100%;
   min-height: 42px;
   padding: 9px 11px;
-  border: 1px solid #e6eae6;
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  background: #fbfcfb;
-  color: #26312a;
+  background: var(--surface-tint);
+  color: #38322d;
   font: inherit;
   font-size: 14px;
 }
 
 .auth-card .dialog-field input:focus {
-  border-color: #69a588;
-  box-shadow: 0 0 0 3px rgb(27 117 80 / 10%);
-  background: #fff;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgb(217 120 61 / 12%);
+  background: var(--surface);
 }
 
 .auth-error {
@@ -142,7 +147,7 @@ body {
 
 .auth-success {
   margin: 12px 0;
-  color: var(--green);
+  color: var(--accent-dark);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -150,7 +155,7 @@ body {
 .auth-link {
   display: block;
   margin-top: 16px;
-  color: var(--green);
+  color: var(--accent-dark);
   font-size: 12px;
   text-align: center;
   text-decoration: none;
@@ -178,7 +183,7 @@ body {
   height: 46px;
   place-items: center;
   border-radius: 15px;
-  background: #1b7550;
+  background: var(--accent);
   color: #fff;
   font-size: 22px;
   font-weight: 700;
@@ -200,6 +205,7 @@ p {
 
 h1 {
   margin-bottom: 0;
+  color: #934c2f;
   font-size: 25px;
   letter-spacing: -0.7px;
 }
@@ -214,9 +220,9 @@ h1 {
 .summary-card {
   min-height: 136px;
   padding: 21px 22px;
-  border: 1px solid #e8ece8;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .card-label,
@@ -226,7 +232,7 @@ h1 {
 
 .card-label {
   margin-bottom: 14px;
-  color: #68736c;
+  color: #776d64;
   font-size: 13px;
   font-weight: 500;
 }
@@ -262,13 +268,13 @@ h1 {
 }
 
 .account-amount > span {
-  color: #68736c;
+  color: #776d64;
   font-size: 12px;
 }
 
 .account-input:focus {
   border-radius: 4px;
-  box-shadow: 0 0 0 3px rgb(27 117 80 / 10%);
+  box-shadow: 0 0 0 3px rgb(217 120 61 / 12%);
 }
 
 .card-note {
@@ -278,17 +284,17 @@ h1 {
 
 .budget-section {
   padding: 27px 30px 12px;
-  border: 1px solid #e8ece8;
+  border: 1px solid #f0e2d4;
   border-radius: 18px;
-  background: #fff;
+  background: #fffaf5;
 }
 
 .sync-panel {
   margin-bottom: 16px;
   padding: 22px 26px;
-  border: 1px solid #e8ece8;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .sync-panel h2 {
@@ -304,13 +310,13 @@ h1 {
   padding: 13px 15px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #fbfcfb;
+  background: var(--surface-tint);
 }
 
 .sync-summary-total,
 .sync-summary-count {
   margin-bottom: 5px;
-  color: #26312a;
+  color: #38322d;
   font-size: 13px;
   font-weight: 600;
 }
@@ -329,7 +335,7 @@ h1 {
   overflow: auto;
   margin: 10px 0 0;
   padding: 0;
-  color: #68736c;
+  color: #776d64;
   font-size: 11px;
   list-style: none;
 }
@@ -357,7 +363,7 @@ h1 {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fbfcfb;
+  background: var(--surface-tint);
 }
 
 .sync-version h3 {
@@ -390,17 +396,9 @@ h1 {
 
 h2 {
   margin-bottom: 0;
+  color: #934c2f;
   font-size: 20px;
   letter-spacing: -0.4px;
-}
-
-.category-count {
-  padding: 7px 10px;
-  border-radius: 20px;
-  background: #f2f5f2;
-  color: #657069;
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 .section-description {
@@ -416,6 +414,10 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+.category-section .section-actions {
+  margin-top: 20px;
 }
 
 .section-buttons,
@@ -441,30 +443,30 @@ h2 {
 }
 
 .add-button {
-  border: 1px solid #1b7550;
-  background: #1b7550;
+  border: 1px solid var(--accent);
+  background: var(--accent);
   color: #fff;
 }
 
 .add-button:hover {
-  border-color: #145e3f;
-  background: #145e3f;
+  border-color: var(--accent-dark);
+  background: var(--accent-dark);
 }
 
 .reset-button {
-  border: 1px solid #e6eae6;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: #68736c;
 }
 
 .reset-button:hover {
-  border-color: #cbd6ce;
-  background: #f7f9f7;
+  border-color: #e4c9b2;
+  background: #fbf3eb;
 }
 
 .add-button:focus-visible,
 .reset-button:focus-visible {
-  outline: 2px solid #69a588;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -501,9 +503,9 @@ h2 {
 }
 
 .category-name-input:focus {
-  border-color: #69a588;
-  background: #fff;
-  box-shadow: 0 0 0 3px rgb(27 117 80 / 10%);
+  border-color: var(--focus);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgb(217 120 61 / 12%);
 }
 
 .category-icon {
@@ -513,7 +515,7 @@ h2 {
   flex: 0 0 30px;
   place-items: center;
   border-radius: 10px;
-  background: #f4f6f4;
+  background: #f7eee5;
   font-size: 15px;
 }
 
@@ -532,11 +534,11 @@ h2 {
   width: 112px;
   min-height: 37px;
   padding: 7px 10px;
-  border: 1px solid #e6eae6;
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  background: #fbfcfb;
-  color: #26312a;
+  background: var(--surface-tint);
+  color: #38322d;
   font: inherit;
   font-size: 14px;
   text-align: right;
@@ -544,9 +546,9 @@ h2 {
 }
 
 .amount-field input:focus {
-  border-color: #69a588;
-  box-shadow: 0 0 0 3px rgb(27 117 80 / 10%);
-  background: #fff;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgb(217 120 61 / 12%);
+  background: var(--surface);
 }
 
 .remove-category {
@@ -584,21 +586,47 @@ h2 {
 }
 
 .chart-layout {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0 12px;
+  display: block;
+  padding: 14px 0 16px;
 }
 
 .chart-visual {
-  width: min(100%, 520px);
+  width: 100%;
   min-width: 0;
 }
 
 #budget-chart {
   display: block;
-  width: min(100%, 430px);
+  width: 100%;
   margin: 0 auto;
-  overflow: visible;
+  overflow: hidden;
+}
+
+.chart-leader {
+  fill: none;
+  stroke-width: 1;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-data-label {
+  opacity: 0.82;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.chart-data-label.is-active {
+  opacity: 1;
+}
+
+.chart-label-name {
+  fill: #51483f;
+  font-weight: 600;
+}
+
+.chart-label-amount {
+  fill: #51483f;
+  font-weight: 500;
 }
 
 .chart-slice {
@@ -628,37 +656,13 @@ h2 {
   fill: var(--red);
 }
 
-.chart-detail {
-  display: flex;
-  min-height: 57px;
-  max-width: 430px;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  margin: 0 auto;
-  padding: 10px 12px;
-  border: 1px solid #e9ede9;
-  border-radius: 11px;
-  background: #fbfcfb;
-  text-align: center;
-}
-
-.chart-detail strong {
-  font-size: 13px;
-}
-
-.chart-detail span {
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .category-dialog {
   width: min(100% - 32px, 390px);
   padding: 25px;
-  border: 1px solid #e8ece8;
+  border: 1px solid var(--line);
   border-radius: 17px;
-  background: #fff;
-  color: #202a25;
+  background: var(--surface);
+  color: #302b27;
   box-shadow: 0 20px 70px rgb(32 42 37 / 18%);
 }
 
@@ -675,7 +679,7 @@ h2 {
   display: grid;
   gap: 8px;
   margin: 15px 0;
-  color: #68736c;
+  color: #776d64;
   font-size: 12px;
 }
 
@@ -684,20 +688,20 @@ h2 {
   width: 100%;
   min-height: 40px;
   padding: 8px 11px;
-  border: 1px solid #e6eae6;
+  border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
-  background: #fbfcfb;
-  color: #26312a;
+  background: var(--surface-tint);
+  color: #38322d;
   font: inherit;
   font-size: 14px;
 }
 
 .dialog-field > input:focus,
 .dialog-amount input:focus {
-  border-color: #69a588;
-  box-shadow: 0 0 0 3px rgb(27 117 80 / 10%);
-  background: #fff;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgb(217 120 61 / 12%);
+  background: var(--surface);
 }
 
 .dialog-amount {
@@ -713,13 +717,6 @@ h2 {
 .dialog-actions {
   justify-content: flex-end;
   margin-top: 23px;
-}
-
-footer {
-  padding: 22px 0 0;
-  color: #8a938d;
-  font-size: 11px;
-  text-align: center;
 }
 
 @media (max-width: 640px) {

@@ -1,21 +1,37 @@
 const accountBalanceInput = document.querySelector("#account-balance");
 const categoryList = document.querySelector("#category-list");
-const categoryCount = document.querySelector("#category-count");
 const allocatedTotal = document.querySelector("#allocated-total");
 const storageStatus = document.querySelector("#storage-status");
-const resetButton = document.querySelector("#reset-budget");
 const addCategoryButton = document.querySelector("#add-category");
 const categoryDialog = document.querySelector("#category-dialog");
 const categoryForm = document.querySelector("#category-form");
 const newCategoryName = document.querySelector("#new-category-name");
 const newCategoryAmount = document.querySelector("#new-category-amount");
 const cancelCategoryButton = document.querySelector("#cancel-category");
+const chartLayout = document.querySelector(".chart-layout");
+const chartBackground = document.querySelector("#chart-background");
+const chartLeaders = document.querySelector("#chart-leaders");
 const chartSlices = document.querySelector("#chart-slices");
+const chartLabels = document.querySelector("#chart-labels");
 const chartTotal = document.querySelector("#chart-total");
 const chartBalance = document.querySelector("#chart-balance");
-const chartDetailName = document.querySelector("#chart-detail-name");
-const chartDetailValue = document.querySelector("#chart-detail-value");
+const pageTitle = document.querySelector("#page-title");
 const storageKey = "min-budget-v1";
+const categoryCollator = new Intl.Collator("sv-SE", { sensitivity: "base" });
+const chartColors = [
+  "#d9783d",
+  "#bd684d",
+  "#e9a47d",
+  "#7d8752",
+  "#9ca77b",
+  "#397c7a",
+  "#d39b43",
+  "#916b5b",
+  "#c77d72",
+  "#6b8c74",
+  "#668c9b",
+  "#b1a06b",
+];
 
 const currencyFormatter = new Intl.NumberFormat("sv-SE", {
   style: "currency",
@@ -23,9 +39,9 @@ const currencyFormatter = new Intl.NumberFormat("sv-SE", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
-const percentFormatter = new Intl.NumberFormat("sv-SE", {
-  maximumFractionDigits: 1,
-});
+const month = new Intl.DateTimeFormat("sv-SE", { month: "long" }).format(new Date());
+pageTitle.textContent = `Utgifter ${month}`;
+document.title = pageTitle.textContent;
 
 const initialCategories = Array.from(categoryList.querySelectorAll(".category-row"), (row) => {
   const nameElement = row.querySelector(".category-name");
@@ -37,12 +53,15 @@ const initialCategories = Array.from(categoryList.querySelectorAll(".category-ro
 
   return {
     name,
-    amount: row.querySelector(".amount-field input").valueAsNumber,
+    amount: Number(row.querySelector(".amount-field input").value),
     icon: row.querySelector(".category-icon").textContent,
   };
 });
 
 let categories = initialCategories.map((category) => ({ ...category }));
+let currentAccountBalance = Number(accountBalanceInput.value);
+let currentAccountExpression = null;
+let lastChartWidth = 0;
 
 function showStorageStatus(message) {
   storageStatus.textContent = message;
@@ -51,6 +70,125 @@ function showStorageStatus(message) {
 
 function isValidAmount(value) {
   return Number.isFinite(value) && value >= 0;
+}
+
+function parseAmountExpression(expression) {
+  if (expression.trim().length === 0) return 0;
+
+  const tokens = [];
+  let position = 0;
+
+  while (position < expression.length) {
+    const character = expression[position];
+    if (/\s/.test(character)) {
+      position += 1;
+      continue;
+    }
+
+    if (/[0-9.,]/.test(character)) {
+      const start = position;
+      let digits = 0;
+      let separators = 0;
+      while (position < expression.length && /[0-9.,]/.test(expression[position])) {
+        if (/[.,]/.test(expression[position])) separators += 1;
+        else digits += 1;
+        position += 1;
+      }
+      if (digits === 0 || separators > 1) {
+        throw new Error("Ange ett giltigt decimaltal.");
+      }
+      const value = Number(expression.slice(start, position).replace(",", "."));
+      if (!Number.isFinite(value)) throw new Error("Beloppet är för stort.");
+      tokens.push({ type: "number", value });
+      continue;
+    }
+
+    if ("+-*/()".includes(character)) {
+      tokens.push({ type: character });
+      position += 1;
+      continue;
+    }
+
+    throw new Error("Uttrycket får bara innehålla tal och matematiska tecken.");
+  }
+
+  if (tokens.length === 0) throw new Error("Ange ett belopp eller uttryck.");
+
+  let tokenIndex = 0;
+  function parsePrimary() {
+    const token = tokens[tokenIndex];
+    if (token?.type === "+" || token?.type === "-") {
+      tokenIndex += 1;
+      const value = parsePrimary();
+      return token.type === "-" ? -value : value;
+    }
+    if (token?.type === "number") {
+      tokenIndex += 1;
+      return token.value;
+    }
+    if (token?.type === "(") {
+      tokenIndex += 1;
+      const value = parseSum();
+      if (tokens[tokenIndex]?.type !== ")") throw new Error("En parentes saknas.");
+      tokenIndex += 1;
+      return value;
+    }
+    throw new Error("Uttrycket är ofullständigt eller har felaktig syntax.");
+  }
+
+  function parseProduct() {
+    let value = parsePrimary();
+    while (tokens[tokenIndex]?.type === "*" || tokens[tokenIndex]?.type === "/") {
+      const operator = tokens[tokenIndex].type;
+      tokenIndex += 1;
+      const right = parsePrimary();
+      if (operator === "/" && right === 0) throw new Error("Det går inte att dividera med noll.");
+      value = operator === "*" ? value * right : value / right;
+    }
+    return value;
+  }
+
+  function parseSum() {
+    let value = parseProduct();
+    while (tokens[tokenIndex]?.type === "+" || tokens[tokenIndex]?.type === "-") {
+      const operator = tokens[tokenIndex].type;
+      tokenIndex += 1;
+      const right = parseProduct();
+      value = operator === "+" ? value + right : value - right;
+    }
+    return value;
+  }
+
+  const result = parseSum();
+  if (tokenIndex !== tokens.length) throw new Error("Uttrycket innehåller oväntade tecken.");
+  const roundedResult = Math.round((result + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(roundedResult)) throw new Error("Beloppet är för stort.");
+  if (roundedResult < 0) throw new Error("Beloppet kan inte vara negativt.");
+  return roundedResult;
+}
+
+function isMathematicalExpression(expression) {
+  return /[+*/()-]/.test(expression);
+}
+
+function commitAmountInput(input, currentAmount, currentExpression, onCommit) {
+  try {
+    const rawExpression = input.value.trim();
+    const amount = parseAmountExpression(rawExpression);
+    const expression = isMathematicalExpression(rawExpression) ? rawExpression : null;
+    input.setCustomValidity("");
+    input.removeAttribute("aria-invalid");
+    input.value = String(amount);
+    if (amount !== currentAmount || expression !== (currentExpression ?? null)) {
+      onCommit(amount, expression);
+    }
+    return true;
+  } catch (error) {
+    input.setCustomValidity(error.message);
+    input.setAttribute("aria-invalid", "true");
+    input.reportValidity();
+    return false;
+  }
 }
 
 function isValidBudget(budget) {
@@ -64,11 +202,15 @@ function isValidBudget(budget) {
       && typeof category.name === "string"
       && category.name.trim().length > 0
       && isValidAmount(category.amount)
+      && (category.expression === undefined || typeof category.expression === "string")
     ));
 
   return budget !== null
     && typeof budget === "object"
     && isValidAmount(budget.accountBalance)
+    && (budget.accountExpression === undefined
+      || budget.accountExpression === null
+      || typeof budget.accountExpression === "string")
     && (isLegacyCategoryList || isStructuredCategoryList);
 }
 
@@ -92,9 +234,12 @@ function loadBudget() {
         name: category.name.trim(),
         amount: category.amount,
         icon: typeof category.icon === "string" ? category.icon : "•",
+        ...(typeof category.expression === "string" ? { expression: category.expression } : {}),
       }));
 
-    accountBalanceInput.value = String(budget.accountBalance);
+    currentAccountBalance = budget.accountBalance;
+    currentAccountExpression = typeof budget.accountExpression === "string" ? budget.accountExpression : null;
+    accountBalanceInput.value = String(currentAccountBalance);
     categories = restoredCategories;
   } catch {
     showStorageStatus("Sparade värden kunde inte läsas. Startvärdena visas.");
@@ -102,14 +247,15 @@ function loadBudget() {
 }
 
 function saveBudget() {
-  const accountBalance = accountBalanceInput.valueAsNumber;
   const budget = {
-    accountBalance: isValidAmount(accountBalance) ? accountBalance : 0,
+    accountBalance: isValidAmount(currentAccountBalance) ? currentAccountBalance : 0,
     categories: categories.map((category) => ({
       name: category.name,
       amount: isValidAmount(category.amount) ? category.amount : 0,
       icon: category.icon,
+      ...(category.expression ? { expression: category.expression } : {}),
     })),
+    accountExpression: currentAccountExpression,
   };
 
   try {
@@ -121,13 +267,7 @@ function saveBudget() {
 }
 
 function colorForCategory(index) {
-  return `hsl(${(index * 137.508) % 360} 45% 45%)`;
-}
-
-function showChartDetail(category, color, percentage) {
-  chartDetailName.textContent = category.name;
-  chartDetailName.style.color = color;
-  chartDetailValue.textContent = `${currencyFormatter.format(category.amount)} · ${percentFormatter.format(percentage)} % av fördelat belopp`;
+  return chartColors[index % chartColors.length];
 }
 
 function polarToCartesian(centerX, centerY, radius, angle) {
@@ -138,62 +278,600 @@ function polarToCartesian(centerX, centerY, radius, angle) {
   };
 }
 
-function createSlicePath(startAngle, endAngle) {
-  const outerStart = polarToCartesian(120, 120, 100, startAngle);
-  const outerEnd = polarToCartesian(120, 120, 100, endAngle);
-  const innerEnd = polarToCartesian(120, 120, 50, endAngle);
-  const innerStart = polarToCartesian(120, 120, 50, startAngle);
+function createSlicePath(centerX, centerY, outerRadius, startAngle, endAngle) {
+  const innerRadius = outerRadius * 0.5;
+  const outerStart = polarToCartesian(centerX, centerY, outerRadius, startAngle);
+  const outerEnd = polarToCartesian(centerX, centerY, outerRadius, endAngle);
+  const innerEnd = polarToCartesian(centerX, centerY, innerRadius, endAngle);
+  const innerStart = polarToCartesian(centerX, centerY, innerRadius, startAngle);
   const largeArc = endAngle - startAngle > 180 ? 1 : 0;
 
   return [
     `M ${outerStart.x} ${outerStart.y}`,
-    `A 100 100 0 ${largeArc} 1 ${outerEnd.x} ${outerEnd.y}`,
+    `A ${outerRadius} ${outerRadius} 0 ${largeArc} 1 ${outerEnd.x} ${outerEnd.y}`,
     `L ${innerEnd.x} ${innerEnd.y}`,
-    `A 50 50 0 ${largeArc} 0 ${innerStart.x} ${innerStart.y}`,
+    `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${innerStart.x} ${innerStart.y}`,
     "Z",
   ].join(" ");
 }
 
+function wrapChartLabel(value, maxCharacters) {
+  const lines = [];
+  let line = "";
+
+  String(value).split(/\s+/).forEach((word) => {
+    while (word.length > maxCharacters) {
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      lines.push(word.slice(0, maxCharacters));
+      word = word.slice(maxCharacters);
+    }
+
+    if (line && `${line} ${word}`.length > maxCharacters) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  });
+
+  if (line) lines.push(line);
+  return lines;
+}
+
 function renderChart(total, remaining) {
   chartSlices.replaceChildren();
-  chartTotal.textContent = currencyFormatter.format(total);
-  chartBalance.textContent = `Återstår: ${currencyFormatter.format(remaining)}`;
+  chartLeaders.replaceChildren();
+  chartLabels.replaceChildren();
   chartBalance.classList.toggle("is-negative", remaining < 0);
 
+  const width = Math.max(chartLayout.clientWidth, 280);
+  lastChartWidth = width;
+  const isSmallScreen = width < 640;
+  const padding = 6;
+  const labelWidth = isSmallScreen
+    ? Math.min(120, Math.max(56, (width - 192) / 2))
+    : Math.min(140, (width - 48) / 2);
+  const outerRadius = isSmallScreen
+    ? Math.max(40, Math.min(150, (width - 2 * labelWidth - 32) / 2))
+    : Math.max(60, Math.min(263, (width - 2 * labelWidth - 32) / 2));
+  const textScaleRadius = isSmallScreen
+    ? Math.max(40, Math.min(108, (width - 2 * Math.min(120, Math.max(64, (width - 176) / 2)) - 20) / 2))
+    : Math.max(60, Math.min(210, (width - 2 * Math.min(180, (width - 48) / 2) - 32) / 2));
+  const fontSize = isSmallScreen
+    ? Math.max(8, textScaleRadius * 0.19)
+    : Math.min(15, textScaleRadius * 0.12);
+  const lineHeight = Math.ceil(fontSize * (isSmallScreen ? 11 / 9 : 14 / 12));
+  const maxCharacters = Math.max(5, Math.floor((labelWidth - 8) / (fontSize * 0.62)));
   const visibleCategories = categories
     .map((category, index) => ({ category, index }))
     .filter(({ category }) => category.amount > 0);
 
-  if (visibleCategories.length === 0) {
-    chartDetailName.textContent = "Inget fördelat ännu";
-    chartDetailName.style.color = "";
-    chartDetailValue.textContent = "Kategorier med 0 kr visas inte i diagrammet.";
-    return;
-  }
-
-  chartDetailName.textContent = "Välj en kategori";
-  chartDetailName.style.color = "";
-  chartDetailValue.textContent = "Belopp och andel visas här.";
-
   let startAngle = 0;
-  visibleCategories.forEach(({ category, index }) => {
-    const color = colorForCategory(index);
+  const entries = visibleCategories.map(({ category, index }) => {
     const percentage = category.amount / total * 100;
     const endAngle = startAngle + percentage * 3.6;
-    const slice = document.createElementNS("http://www.w3.org/2000/svg", visibleCategories.length === 1 ? "circle" : "path");
+    const middleAngle = startAngle + (endAngle - startAngle) / 2;
+    const anchor = polarToCartesian(0, 0, 1, middleAngle);
+    const preferredSide = Math.abs(anchor.x) >= Math.abs(anchor.y)
+      ? (anchor.x < 0 ? "left" : "right")
+      : (anchor.y < 0 ? "top" : "bottom");
+    const nameLines = wrapChartLabel(
+      category.icon ? `${category.icon} ${category.name}` : category.name,
+      maxCharacters,
+    );
+    const amountLines = wrapChartLabel(currencyFormatter.format(category.amount), maxCharacters);
+    const lines = [
+      ...nameLines.map((text) => ({ text, kind: "name" })),
+      ...amountLines.map((text) => ({ text, kind: "amount" })),
+    ];
 
-    if (visibleCategories.length === 1) {
-      slice.setAttribute("cx", "120");
-      slice.setAttribute("cy", "120");
-      slice.setAttribute("r", "75");
+    startAngle = endAngle;
+    return {
+      category,
+      index,
+      startAngle: endAngle - percentage * 3.6,
+      endAngle,
+      middleAngle,
+      percentage,
+      preferredSide,
+      anchor,
+      lines,
+    };
+  });
+
+  function measureLabelWidth(entry) {
+    const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+
+    entry.lines.forEach((line) => {
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.classList.add(`chart-label-${line.kind}`);
+      text.setAttribute("x", "0");
+      text.setAttribute("y", String(fontSize));
+      text.setAttribute("font-size", String(fontSize));
+      text.textContent = line.text;
+      group.append(text);
+    });
+
+    chartLabels.append(group);
+    const measuredWidth = group.getBBox().width;
+    group.remove();
+    return measuredWidth || Math.max(...entry.lines.map((line) => line.text.length * fontSize * 0.58));
+  }
+
+  entries.forEach((entry) => {
+    entry.labelWidth = measureLabelWidth(entry);
+  });
+
+  const maxLines = Math.max(3, ...entries.map((entry) => entry.lines.length));
+  const labelHeight = maxLines * lineHeight + 8;
+  const sideSlotCount = Math.max(1, Math.ceil(entries.length / 2));
+  const baseHeight = Math.max(
+    outerRadius * 2 + labelHeight * 2 + 2 * padding,
+    (sideSlotCount + 2) * (labelHeight + 6) + 2 * padding,
+  );
+  const centerX = width / 2;
+  let height = baseHeight;
+  let centerY = baseHeight / 2;
+  const topBottomSlots = Math.max(1, Math.floor((width - 2 * padding) / (labelWidth + 8)));
+  const sideCandidates = entries.filter((entry) => entry.preferredSide === "left" || entry.preferredSide === "right");
+  const topEntries = entries.filter((entry) => entry.preferredSide === "top")
+    .sort((left, right) => left.anchor.x - right.anchor.x);
+  const bottomEntries = entries.filter((entry) => entry.preferredSide === "bottom")
+    .sort((left, right) => left.anchor.x - right.anchor.x);
+  const sideOverflow = [];
+  const topLabelPositions = new Map();
+  const labelRowGap = labelHeight + 6;
+
+  function packTopLabelPositions(sideEntries) {
+    const positions = sideEntries.map((entry) => (
+      Math.min(
+        width - padding - entry.labelWidth / 2,
+        Math.max(padding + entry.labelWidth / 2, centerX + entry.anchor.x * outerRadius),
+      )
+    ));
+
+    for (let position = 1; position < positions.length; position += 1) {
+      const spacing = (sideEntries[position - 1].labelWidth + sideEntries[position].labelWidth) / 2 + 8;
+      positions[position] = Math.max(positions[position], positions[position - 1] + spacing);
+    }
+
+    if (positions.length) {
+      const last = positions.length - 1;
+      const max = width - padding - sideEntries[last].labelWidth / 2;
+
+      if (positions[last] > max) {
+        const overflow = positions[last] - max;
+        positions.forEach((x, position) => {
+          positions[position] = x - overflow;
+        });
+      }
+    }
+
+    for (let position = positions.length - 2; position >= 0; position -= 1) {
+      const spacing = (sideEntries[position].labelWidth + sideEntries[position + 1].labelWidth) / 2 + 8;
+      positions[position] = Math.min(positions[position], positions[position + 1] - spacing);
+    }
+
+    if (positions.length && positions[0] < padding + sideEntries[0].labelWidth / 2) {
+      const overflow = padding + sideEntries[0].labelWidth / 2 - positions[0];
+      positions.forEach((x, position) => {
+        positions[position] = x + overflow;
+      });
+    }
+
+    if (positions.length) {
+      const desiredShift = positions.reduce(
+        (sum, x, position) => sum + centerX + sideEntries[position].anchor.x * outerRadius - x,
+        0,
+      ) / positions.length;
+      const minShift = Math.max(...positions.map(
+        (x, position) => padding + sideEntries[position].labelWidth / 2 - x,
+      ));
+      const maxShift = Math.min(...positions.map(
+        (x, position) => width - padding - sideEntries[position].labelWidth / 2 - x,
+      ));
+      const shift = Math.min(maxShift, Math.max(minShift, desiredShift));
+      positions.forEach((x, position) => {
+        positions[position] = x + shift;
+      });
+    }
+
+    return positions;
+  }
+
+  function splitTopLabelRows(sideEntries) {
+    const rows = [];
+    const maxLabelDrift = isSmallScreen ? 22 : 36;
+
+    sideEntries.forEach((entry) => {
+      let bestRowIndex = -1;
+      let bestDrift = Infinity;
+
+      rows.forEach((row, rowIndex) => {
+        const candidate = [...row, entry];
+        const positions = packTopLabelPositions(candidate);
+        const drift = Math.max(...positions.map(
+          (x, position) => Math.abs(x - centerX - candidate[position].anchor.x * outerRadius),
+        ));
+
+        if (drift <= maxLabelDrift && drift < bestDrift) {
+          bestRowIndex = rowIndex;
+          bestDrift = drift;
+        }
+      });
+
+      if (bestRowIndex < 0) rows.push([entry]);
+      else rows[bestRowIndex].push(entry);
+    });
+
+    return rows;
+  }
+
+  const topLabelRows = [];
+  const bottomLabelRows = [];
+
+  [[topEntries, topLabelRows], [bottomEntries, bottomLabelRows]].forEach(([sideEntries, rows]) => {
+    sideOverflow.push(...sideEntries.splice(topBottomSlots));
+    rows.push(...splitTopLabelRows(sideEntries));
+    sideEntries.splice(0, sideEntries.length, ...rows.flat());
+    rows.forEach((row, rowIndex) => {
+      packTopLabelPositions(row).forEach((x, position) => {
+        row[position].labelRow = rowIndex;
+        topLabelPositions.set(row[position], x);
+      });
+    });
+  });
+
+  const extraTopRows = Math.max(0, topLabelRows.length - 1);
+  const extraBottomRows = Math.max(0, bottomLabelRows.length - 1);
+  height = baseHeight + (extraTopRows + extraBottomRows) * labelRowGap;
+  centerY = baseHeight / 2 + (extraTopRows - extraBottomRows) * labelRowGap / 2;
+
+  sideOverflow.forEach((entry) => {
+    entry.preferredSide = entry.anchor.x < 0 ? "left" : "right";
+  });
+  sideCandidates.push(...sideOverflow);
+
+  const sideGroups = { left: [], right: [] };
+  sideCandidates
+    .sort((left, right) => left.anchor.y - right.anchor.y)
+    .forEach((entry) => {
+      const preferred = entry.preferredSide;
+      const other = preferred === "left" ? "right" : "left";
+      const side = sideGroups[preferred].length < sideSlotCount ? preferred : other;
+      sideGroups[side].push(entry);
+    });
+
+  const chartSvg = document.querySelector("#budget-chart");
+  chartSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  chartBackground.setAttribute("cx", String(centerX));
+  chartBackground.setAttribute("cy", String(centerY));
+  chartBackground.setAttribute("r", String(outerRadius * 0.75));
+  chartBackground.setAttribute("stroke-width", String(outerRadius * 0.5));
+  chartTotal.setAttribute("x", String(centerX));
+  chartTotal.setAttribute("y", String(centerY - 6));
+  const summaryAmountStyle = window.getComputedStyle(allocatedTotal);
+  const chartScale = chartLayout.clientWidth > 0
+    ? document.querySelector("#budget-chart").getBoundingClientRect().width / width
+    : 1;
+  chartTotal.style.fontSize = `${parseFloat(summaryAmountStyle.fontSize) / chartScale}px`;
+  chartTotal.style.fontWeight = summaryAmountStyle.fontWeight;
+  chartTotal.style.letterSpacing = summaryAmountStyle.letterSpacing;
+  const formattedTotal = currencyFormatter.format(total);
+  chartTotal.setAttribute("aria-label", formattedTotal);
+  chartTotal.textContent = formattedTotal;
+  const chartTotalFontSize = parseFloat(chartTotal.style.fontSize);
+  const totalParts = formattedTotal.split(/\s+/);
+  const chartTotalLines = chartTotal.getBBox().width > outerRadius * 1.08 && totalParts.length > 2
+    ? [
+      totalParts.slice(0, -2).join(" "),
+      `${totalParts[totalParts.length - 2]} ${totalParts[totalParts.length - 1]}`,
+    ]
+    : [formattedTotal];
+  if (chartTotalLines.length > 1) {
+    const lineStep = chartTotalFontSize * 1.32;
+    const totalBaselineY = centerY + chartTotalFontSize * 0.45;
+    chartTotal.replaceChildren();
+    chartTotalLines.forEach((line, index) => {
+      const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      tspan.setAttribute("x", String(centerX));
+      tspan.setAttribute(
+        "y",
+        String(totalBaselineY - (chartTotalLines.length - 1) * lineStep / 2 + index * lineStep),
+      );
+      tspan.textContent = line;
+      chartTotal.append(tspan);
+    });
+  }
+  const formattedBalance = `Återstår: ${currencyFormatter.format(remaining)}`;
+  const balanceLines = wrapChartLabel(
+    formattedBalance,
+    Math.max(5, Math.floor(outerRadius / (fontSize * 0.58))),
+  );
+  chartBalance.replaceChildren();
+  chartBalance.setAttribute("aria-label", formattedBalance);
+  chartBalance.setAttribute("x", String(centerX));
+  chartBalance.setAttribute("y", String(centerY + outerRadius * 0.19));
+  chartBalance.style.fontSize = `${fontSize}px`;
+  balanceLines.forEach((line, index) => {
+    const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+    tspan.setAttribute("x", String(centerX));
+    if (index > 0) tspan.setAttribute("dy", String(lineHeight));
+    tspan.textContent = line;
+    chartBalance.append(tspan);
+  });
+
+  function activateDataLabel(index) {
+    chartLabels.querySelector(".is-active")?.classList.remove("is-active");
+    chartLabels.querySelector(`[data-category-index="${index}"]`)?.classList.add("is-active");
+  }
+
+  function drawLeader(entry, points) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    line.classList.add("chart-leader");
+    line.setAttribute("points", points.map((point) => `${point.x},${point.y}`).join(" "));
+    line.setAttribute("stroke", colorForCategory(entry.index));
+    chartLeaders.append(line);
+    return line;
+  }
+
+  const labelRecords = [];
+
+  function drawLabel(entry, side, x, y, textAnchor) {
+    const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    group.classList.add("chart-data-label");
+    group.dataset.categoryIndex = String(entry.index);
+    group.setAttribute(
+      "aria-label",
+      `${entry.category.name}: ${currencyFormatter.format(entry.category.amount)}`,
+    );
+    const firstLineY = y - ((entry.lines.length - 1) * lineHeight) / 2 + fontSize * 0.35;
+
+    entry.lines.forEach((line, lineIndex) => {
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.classList.add(`chart-label-${line.kind}`);
+      text.setAttribute("x", String(x));
+      text.setAttribute("y", String(firstLineY + lineIndex * lineHeight));
+      text.setAttribute("font-size", String(fontSize));
+      text.setAttribute("text-anchor", textAnchor);
+      text.textContent = line.text;
+      group.append(text);
+    });
+
+    chartLabels.append(group);
+    let bounds = group.getBBox();
+    let shiftX = 0;
+    let shiftY = 0;
+
+    if (side === "left" || side === "right") {
+      const verticalOffset = Math.max(
+        0,
+        Math.abs(bounds.y + bounds.height / 2 - centerY) - bounds.height / 2,
+      );
+      const edgeDistance = Math.sqrt(
+        Math.max(0, (outerRadius + sideLabelGap) ** 2 - verticalOffset ** 2),
+      );
+      const targetEdgeX = side === "left"
+        ? centerX - edgeDistance
+        : centerX + edgeDistance;
+      const currentEdgeX = side === "left" ? bounds.x + bounds.width : bounds.x;
+      shiftX = targetEdgeX - currentEdgeX;
+    } else {
+      const horizontalOffset = Math.max(
+        0,
+        Math.abs(bounds.x + bounds.width / 2 - centerX) - bounds.width / 2,
+      );
+      const edgeDistance = Math.sqrt(
+        Math.max(0, (outerRadius + sideLabelGap) ** 2 - horizontalOffset ** 2),
+      );
+      const rowOffset = (entry.labelRow || 0) * labelRowGap;
+      const targetEdgeY = side === "top"
+        ? centerY - edgeDistance - rowOffset
+        : centerY + edgeDistance + rowOffset;
+      const currentEdgeY = side === "top" ? bounds.y + bounds.height : bounds.y;
+      shiftY = targetEdgeY - currentEdgeY;
+    }
+
+    group.querySelectorAll("text").forEach((text) => {
+      text.setAttribute("x", String(Number(text.getAttribute("x")) + shiftX));
+      text.setAttribute("y", String(Number(text.getAttribute("y")) + shiftY));
+    });
+    bounds = group.getBBox();
+
+    const clampX = bounds.x < padding
+      ? padding - bounds.x
+      : bounds.x + bounds.width > width - padding
+        ? width - padding - bounds.x - bounds.width
+        : 0;
+    const clampY = bounds.y < padding
+      ? padding - bounds.y
+      : bounds.y + bounds.height > height - padding
+        ? height - padding - bounds.y - bounds.height
+        : 0;
+
+    if (clampX || clampY) {
+      group.querySelectorAll("text").forEach((text) => {
+        text.setAttribute("x", String(Number(text.getAttribute("x")) + clampX));
+        text.setAttribute("y", String(Number(text.getAttribute("y")) + clampY));
+      });
+      bounds = group.getBBox();
+    }
+
+    const lineEnd = side === "left"
+      ? { x: bounds.x + bounds.width + 2, y: bounds.y + bounds.height / 2 }
+      : side === "right"
+        ? { x: bounds.x - 2, y: bounds.y + bounds.height / 2 }
+        : side === "top"
+          ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height + 2 }
+          : { x: bounds.x + bounds.width / 2, y: bounds.y - 2 };
+    const point = polarToCartesian(centerX, centerY, outerRadius + 2, entry.middleAngle);
+    const sidePoint = polarToCartesian(centerX, centerY, outerRadius + 7, entry.middleAngle);
+    const leader = drawLeader(entry, [point, sidePoint, lineEnd]);
+    labelRecords.push({ group, leader, side });
+  }
+
+  const verticalEntries = {
+    left: sideGroups.left.sort((left, right) => left.anchor.y - right.anchor.y),
+    right: sideGroups.right.sort((left, right) => left.anchor.y - right.anchor.y),
+  };
+  const sideLabelGap = 10;
+
+  Object.entries(verticalEntries).forEach(([side, sideEntries]) => {
+    const top = padding + labelHeight * 1.5 + 6;
+    const bottom = height - padding - labelHeight * 1.5 - 6;
+    const spacing = labelHeight + 6;
+    const yPositions = sideEntries.map((entry) => (
+      Math.min(bottom, Math.max(top, centerY + entry.anchor.y * outerRadius))
+    ));
+
+    for (let position = 1; position < yPositions.length; position += 1) {
+      yPositions[position] = Math.max(yPositions[position], yPositions[position - 1] + spacing);
+    }
+
+    if (yPositions.length && yPositions[yPositions.length - 1] > bottom) {
+      const overflow = yPositions[yPositions.length - 1] - bottom;
+      yPositions.forEach((y, position) => {
+        yPositions[position] = y - overflow;
+      });
+    }
+
+    for (let position = yPositions.length - 2; position >= 0; position -= 1) {
+      yPositions[position] = Math.min(yPositions[position], yPositions[position + 1] - spacing);
+    }
+
+    if (yPositions.length && yPositions[0] < top) {
+      const overflow = top - yPositions[0];
+      yPositions.forEach((y, position) => {
+        yPositions[position] = y + overflow;
+      });
+    }
+
+    sideEntries.forEach((entry, position) => {
+      const x = side === "left"
+        ? centerX - outerRadius - sideLabelGap
+        : centerX + outerRadius + sideLabelGap;
+      const textAnchor = side === "left" ? "end" : "start";
+      const y = yPositions[position];
+      drawLabel(entry, side, x, y, textAnchor);
+    });
+  });
+
+  [topEntries, bottomEntries].forEach((sideEntries, sideIndex) => {
+    const side = sideIndex === 0 ? "top" : "bottom";
+    sideEntries.forEach((entry, position) => {
+      const x = topLabelPositions.get(entry);
+      const y = side === "top" ? padding + labelHeight / 2 : height - padding - labelHeight / 2;
+      drawLabel(entry, side, x, y, "middle");
+    });
+  });
+
+  function moveLabel(record, shiftX, shiftY) {
+    record.group.querySelectorAll("text").forEach((text) => {
+      text.setAttribute("x", String(Number(text.getAttribute("x")) + shiftX));
+      text.setAttribute("y", String(Number(text.getAttribute("y")) + shiftY));
+    });
+
+    const points = record.leader.getAttribute("points")
+      .split(" ")
+      .map((point) => point.split(",").map(Number));
+    points[2][0] += shiftX;
+    points[2][1] += shiftY;
+    record.leader.setAttribute("points", points.map((point) => `${point[0]},${point[1]}`).join(" "));
+  }
+
+  for (let iteration = 0; iteration < labelRecords.length ** 2; iteration += 1) {
+    let movedLabel = false;
+
+    for (let firstIndex = 0; firstIndex < labelRecords.length && !movedLabel; firstIndex += 1) {
+      const first = labelRecords[firstIndex];
+      const firstBounds = first.group.getBBox();
+
+      for (let secondIndex = firstIndex + 1; secondIndex < labelRecords.length; secondIndex += 1) {
+        const second = labelRecords[secondIndex];
+        const secondBounds = second.group.getBBox();
+        const overlapX = Math.min(
+          firstBounds.x + firstBounds.width,
+          secondBounds.x + secondBounds.width,
+        ) - Math.max(firstBounds.x, secondBounds.x);
+        const overlapY = Math.min(
+          firstBounds.y + firstBounds.height,
+          secondBounds.y + secondBounds.height,
+        ) - Math.max(firstBounds.y, secondBounds.y);
+
+        if (overlapX <= 0 || overlapY <= 0) continue;
+
+        const candidates = [first, second]
+          .map((record) => {
+            const bounds = record.group.getBBox();
+            const shiftX = record.side === "left"
+              ? -(overlapX + 2)
+              : record.side === "right"
+                ? overlapX + 2
+                : 0;
+            const shiftY = record.side === "top"
+              ? -(overlapY + 2)
+              : record.side === "bottom"
+                ? overlapY + 2
+                : 0;
+            const available = record.side === "left"
+              ? bounds.x - padding
+              : record.side === "right"
+                ? width - padding - bounds.x - bounds.width
+                : record.side === "top"
+                  ? bounds.y - padding
+                  : height - padding - bounds.y - bounds.height;
+            const required = shiftX ? Math.abs(shiftX) : Math.abs(shiftY);
+            return { record, shiftX, shiftY, available, required };
+          })
+          .filter((candidate) => candidate.available >= candidate.required)
+          .sort((left, right) => left.required - right.required);
+        const candidate = candidates[0];
+
+        if (candidate) {
+          moveLabel(candidate.record, candidate.shiftX, candidate.shiftY);
+          movedLabel = true;
+          break;
+        }
+      }
+    }
+
+    if (!movedLabel) break;
+  }
+
+  if (chartTotalLines.length > 1) {
+    const labelsBottom = Math.max(
+      centerY + outerRadius,
+      ...labelRecords.map(({ group }) => {
+        const bounds = group.getBBox();
+        return bounds.y + bounds.height;
+      }),
+    );
+    const balanceY = labelsBottom + lineHeight;
+    chartBalance.setAttribute("y", String(balanceY));
+    height = balanceY + (balanceLines.length - 1) * lineHeight + fontSize * 1.1;
+    chartSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  }
+
+  entries.forEach((entry) => {
+    const { category, index, percentage, startAngle, endAngle } = entry;
+    const color = colorForCategory(index);
+    const slice = document.createElementNS("http://www.w3.org/2000/svg", entries.length === 1 ? "circle" : "path");
+
+    if (entries.length === 1) {
+      slice.setAttribute("cx", String(centerX));
+      slice.setAttribute("cy", String(centerY));
+      slice.setAttribute("r", String(outerRadius * 0.75));
       slice.setAttribute("fill", "none");
       slice.setAttribute("stroke", color);
-      slice.setAttribute("stroke-width", "50");
+      slice.setAttribute("stroke-width", String(outerRadius * 0.5));
     } else {
-      slice.setAttribute("d", createSlicePath(startAngle, endAngle));
+      slice.setAttribute("d", createSlicePath(centerX, centerY, outerRadius, startAngle, endAngle));
       slice.setAttribute("fill", color);
       slice.setAttribute("stroke", "#ffffff");
-      slice.setAttribute("stroke-width", "1.5");
+      slice.setAttribute("stroke-width", String(Math.max(0.75, outerRadius * 0.015)));
     }
 
     slice.classList.add("chart-slice");
@@ -201,9 +879,9 @@ function renderChart(total, remaining) {
     slice.setAttribute("role", "button");
     slice.setAttribute(
       "aria-label",
-      `${category.name}: ${currencyFormatter.format(category.amount)}, ${percentFormatter.format(percentage)} procent`,
+      `${category.name}: ${currencyFormatter.format(category.amount)}`,
     );
-    const showDetails = () => showChartDetail(category, color, percentage);
+    const showDetails = () => activateDataLabel(index);
     slice.addEventListener("pointerenter", showDetails);
     slice.addEventListener("focus", showDetails);
     slice.addEventListener("click", showDetails);
@@ -214,15 +892,12 @@ function renderChart(total, remaining) {
       }
     });
     chartSlices.append(slice);
-    startAngle = endAngle;
   });
 }
 
 function updateBudget() {
-  const accountBalanceValue = accountBalanceInput.valueAsNumber;
-  const accountBalance = isValidAmount(accountBalanceValue) ? accountBalanceValue : 0;
   const allocated = categories.reduce((total, category) => total + category.amount, 0);
-  const remaining = accountBalance - allocated;
+  const remaining = currentAccountBalance - allocated;
 
   allocatedTotal.textContent = currencyFormatter.format(allocated);
   renderChart(allocated, remaining);
@@ -238,10 +913,14 @@ function handleBudgetChange() {
 
 function getBudgetSnapshot() {
   return {
-    accountBalance: isValidAmount(accountBalanceInput.valueAsNumber)
-      ? accountBalanceInput.valueAsNumber
-      : 0,
-    categories: categories.map(({ name, amount, icon }) => ({ name, amount, icon })),
+    accountBalance: isValidAmount(currentAccountBalance) ? currentAccountBalance : 0,
+    accountExpression: currentAccountExpression,
+    categories: categories.map(({ name, amount, icon, expression }) => ({
+      name,
+      amount,
+      icon,
+      ...(expression ? { expression } : {}),
+    })),
   };
 }
 
@@ -256,14 +935,21 @@ function applyBudgetSnapshot(snapshot) {
       && typeof category.name === "string"
       && category.name.trim().length > 0
       && isValidAmount(category.amount)
+      && (category.expression === undefined || typeof category.expression === "string")
     ));
-  if (!isValidSnapshot) throw new Error("Molnbudgeten har ett ogiltigt format.");
+  const isValidAccountExpression = snapshot.accountExpression === undefined
+    || snapshot.accountExpression === null
+    || typeof snapshot.accountExpression === "string";
+  if (!isValidSnapshot || !isValidAccountExpression) throw new Error("Molnbudgeten har ett ogiltigt format.");
 
-  accountBalanceInput.value = String(snapshot.accountBalance);
+  currentAccountBalance = snapshot.accountBalance;
+  currentAccountExpression = snapshot.accountExpression || null;
+  accountBalanceInput.value = String(currentAccountBalance);
   categories = snapshot.categories.map((category) => ({
     name: category.name.trim(),
     amount: category.amount,
     icon: typeof category.icon === "string" ? category.icon : "•",
+    ...(typeof category.expression === "string" ? { expression: category.expression } : {}),
   }));
   renderCategories();
   updateBudget();
@@ -272,11 +958,14 @@ function applyBudgetSnapshot(snapshot) {
 
 function renderCategories() {
   categoryList.replaceChildren();
-  categoryCount.textContent = `${categories.length} ${categories.length === 1 ? "kategori" : "kategorier"}`;
 
-  categories.forEach((category, index) => {
+  const sortedCategories = categories
+    .map((category, index) => ({ category, index }))
+    .sort(compareCategories);
+  for (const { category, index } of sortedCategories) {
     const row = document.createElement("div");
     row.className = "category-row";
+    row.dataset.categoryIndex = String(index);
 
     const nameGroup = document.createElement("div");
     nameGroup.className = "category-name";
@@ -297,9 +986,8 @@ function renderCategories() {
     amountField.className = "amount-field";
 
     const amountInput = document.createElement("input");
-    amountInput.type = "number";
-    amountInput.min = "0";
-    amountInput.step = "0.01";
+    amountInput.type = "text";
+    amountInput.inputMode = "text";
     amountInput.value = String(category.amount);
     amountInput.setAttribute("aria-label", `${category.name}, kronor`);
 
@@ -331,11 +1019,28 @@ function renderCategories() {
     });
     nameInput.addEventListener("blur", () => {
       nameInput.value = category.name;
+      sortCategoryRows();
     });
     amountInput.addEventListener("input", () => {
-      const amount = amountInput.valueAsNumber;
-      category.amount = isValidAmount(amount) ? amount : 0;
+      amountInput.setCustomValidity("");
+      amountInput.removeAttribute("aria-invalid");
+    });
+    const commitAmount = () => commitAmountInput(amountInput, category.amount, category.expression, (amount, expression) => {
+      category.amount = amount;
+      if (expression) category.expression = expression;
+      else delete category.expression;
       handleBudgetChange();
+    });
+    amountInput.addEventListener("focus", () => {
+      if (category.expression) amountInput.value = category.expression;
+    });
+    amountInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      amountInput.blur();
+    });
+    amountInput.addEventListener("blur", () => {
+      if (commitAmount()) sortCategoryRows();
     });
     removeButton.addEventListener("click", () => {
       const confirmed = window.confirm(`Vill du ta bort kategorin "${category.name}"?`);
@@ -345,19 +1050,29 @@ function renderCategories() {
       renderCategories();
       handleBudgetChange();
     });
-  });
+  }
 }
 
-function resetBudget() {
-  accountBalanceInput.value = accountBalanceInput.defaultValue;
-  categories = initialCategories.map((category) => ({ ...category }));
-  renderCategories();
-  handleBudgetChange();
+function compareCategories(left, right) {
+  const amountDifference = right.category.amount - left.category.amount;
+  return amountDifference || categoryCollator.compare(left.category.name, right.category.name) || left.index - right.index;
+}
+
+function sortCategoryRows() {
+  const rows = new Map(Array.from(categoryList.children, (row) => [Number(row.dataset.categoryIndex), row]));
+  categories
+    .map((category, index) => ({ category, index }))
+    .sort(compareCategories)
+    .forEach(({ index }) => {
+      const row = rows.get(index);
+      if (row) categoryList.append(row);
+    });
 }
 
 addCategoryButton.addEventListener("click", () => {
   categoryForm.reset();
   newCategoryAmount.value = "0";
+  newCategoryAmount.setCustomValidity("");
   newCategoryName.setCustomValidity("");
   categoryDialog.showModal();
 });
@@ -369,29 +1084,62 @@ newCategoryName.addEventListener("input", () => {
 categoryForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const name = newCategoryName.value.trim();
-  const amount = newCategoryAmount.valueAsNumber;
+  let amount;
 
   if (name.length === 0) {
     newCategoryName.setCustomValidity("Ange ett namn för kategorin.");
     newCategoryName.reportValidity();
     return;
   }
-  if (!isValidAmount(amount)) {
+  try {
+    amount = parseAmountExpression(newCategoryAmount.value);
+    newCategoryAmount.setCustomValidity("");
+  } catch (error) {
+    newCategoryAmount.setCustomValidity(error.message);
     newCategoryAmount.reportValidity();
     return;
   }
 
-  categories.push({ name, amount, icon: "•" });
+  const expression = newCategoryAmount.value.trim();
+  categories.push({
+    name,
+    amount,
+    icon: "•",
+    ...(isMathematicalExpression(expression) ? { expression } : {}),
+  });
   categoryDialog.close();
   renderCategories();
   handleBudgetChange();
 });
 
 cancelCategoryButton.addEventListener("click", () => categoryDialog.close());
-accountBalanceInput.addEventListener("input", handleBudgetChange);
-resetButton.addEventListener("click", () => {
-  const confirmed = window.confirm("Återställa kontosaldot och alla kategorier till 0 kr? Om du är inloggad synkroniseras nollvärdena även till din molnbudget.");
-  if (confirmed) resetBudget();
+accountBalanceInput.addEventListener("input", () => {
+  accountBalanceInput.setCustomValidity("");
+  accountBalanceInput.removeAttribute("aria-invalid");
+});
+const commitAccountBalance = () => commitAmountInput(
+  accountBalanceInput,
+  currentAccountBalance,
+  currentAccountExpression,
+  (amount, expression) => {
+    currentAccountBalance = amount;
+    currentAccountExpression = expression;
+    accountBalanceInput.value = String(amount);
+    handleBudgetChange();
+  },
+);
+accountBalanceInput.addEventListener("focus", () => {
+  if (currentAccountExpression) accountBalanceInput.value = currentAccountExpression;
+});
+accountBalanceInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  accountBalanceInput.blur();
+});
+accountBalanceInput.addEventListener("blur", commitAccountBalance);
+
+newCategoryAmount.addEventListener("input", () => {
+  newCategoryAmount.setCustomValidity("");
 });
 
 window.budgetApp = {
@@ -409,3 +1157,14 @@ window.budgetApp = {
 loadBudget();
 renderCategories();
 updateBudget();
+function updateChartSize() {
+  window.requestAnimationFrame(() => {
+    const width = Math.max(chartLayout.clientWidth, 280);
+    if (width !== lastChartWidth) updateBudget();
+  });
+}
+
+window.addEventListener("resize", updateChartSize);
+if ("ResizeObserver" in window) {
+  new ResizeObserver(updateChartSize).observe(chartLayout);
+}

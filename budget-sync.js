@@ -55,18 +55,30 @@
     if (!Number.isFinite(accountBalance) || accountBalance < 0 || !Array.isArray(value.categories)) return null;
 
     const categories = [];
+    let accountExpression = null;
+    let hasMetadata = false;
     for (const category of value.categories) {
-      if (category === null || typeof category !== "object" || typeof category.name !== "string") return null;
+      if (category === null || typeof category !== "object") return null;
+      if (category._budgetMetadata === true) {
+        if (hasMetadata || typeof category.accountExpression !== "string" || category.accountExpression.trim().length === 0) return null;
+        hasMetadata = true;
+        accountExpression = category.accountExpression.trim();
+        continue;
+      }
+      if (typeof category.name !== "string") return null;
       const amount = Number(category.amount);
       if (!Number.isFinite(amount) || amount < 0 || category.name.trim().length === 0) return null;
       categories.push({
         name: category.name.trim(),
         amount,
         icon: typeof category.icon === "string" ? category.icon : "•",
+        ...(typeof category.expression === "string" && category.expression.length > 0
+          ? { expression: category.expression }
+          : {}),
       });
     }
 
-    return { accountBalance, categories };
+    return { accountBalance, accountExpression, categories };
   }
 
   function snapshotFromRow(row) {
@@ -82,6 +94,7 @@
     const b = normalizeSnapshot(right);
     if (!a || !b) return false;
     if (Math.round(a.accountBalance * 100) !== Math.round(b.accountBalance * 100)
+      || a.accountExpression !== b.accountExpression
       || a.categories.length !== b.categories.length) {
       return false;
     }
@@ -90,7 +103,8 @@
       const other = b.categories[index];
       return category.name === other.name
         && Math.round(category.amount * 100) === Math.round(other.amount * 100)
-        && category.icon === other.icon;
+        && category.icon === other.icon
+        && (category.expression ?? null) === (other.expression ?? null);
     });
   }
 
@@ -436,7 +450,7 @@
       } else if (remoteChanged) {
         applyCloudVersion(remote, row, userId);
       } else if (localChanged) {
-        const savedRow = await api.saveBudget(local.accountBalance, local.categories, row);
+        const savedRow = await api.saveBudget(local.accountBalance, local.categories, row, local.accountExpression);
         if (!isCurrent(userId, expectedGeneration)) return;
         const savedSnapshot = markPersistedRow(savedRow, userId);
         if (!sameSnapshot(app.getSnapshot(), savedSnapshot)) scheduleSync();
@@ -480,7 +494,7 @@
       }
 
       const snapshot = localSnapshot();
-      const savedRow = await api.saveBudget(snapshot.accountBalance, snapshot.categories, null);
+      const savedRow = await api.saveBudget(snapshot.accountBalance, snapshot.categories, null, snapshot.accountExpression);
       if (!isCurrent(userId, expectedGeneration)) return;
       const savedSnapshot = markPersistedRow(savedRow, userId);
       ready = true;
@@ -519,7 +533,7 @@
     setStatus("Sparar vald lokal version…");
 
     try {
-      const row = await api.saveBudget(local.accountBalance, local.categories, expectedRow);
+      const row = await api.saveBudget(local.accountBalance, local.categories, expectedRow, local.accountExpression);
       if (!isCurrent(userId, expectedGeneration)) return;
       const savedSnapshot = markPersistedRow(row, userId);
       ready = true;
