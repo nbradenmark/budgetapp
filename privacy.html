@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#d9783d">
+    <title>Integritetspolicy – Budget</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="page-header">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <div>
+          <p class="eyebrow">BUDGET</p>
+          <h1>Integritetspolicy</h1>
+        </div>
+      </header>
+
+      <article class="budget-section" aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading">Utkast för privat användning</h2>
+        <p class="section-description">
+          Den här texten är ett utkast. Bankanslutningen är inte implementerad i den här webbappen ännu,
+          så beskrivningen av framtida bankåtkomst måste bekräftas innan sidan publiceras.
+        </p>
+
+        <h2>Syfte och planerad bankåtkomst</h2>
+        <p>
+          Bankkopplingen är en separat, planerad funktion för att läsa kontosaldon från mina egna
+          bankkonton till min privata Excelbudget. Om den byggs ska Open Banking-åtkomsten vara
+          läsbehörig och kräva mitt uttryckliga samtycke via banken och den valda leverantören.
+        </p>
+        <p>
+          Den nuvarande koden ansluter inte till Swedbank eller Enable Banking och hämtar inga
+          bankuppgifter. Webbappen frågar inte efter bankens inloggningsuppgifter. Den initierar inte
+          betalningar.
+        </p>
+
+        <h2>Uppgifter som webbappen hanterar i dag</h2>
+        <p>
+          Budgetbelopp och kategorier, inklusive kategorinamn, belopp, symboler och eventuella
+          beräkningsuttryck, sparas lokalt i webbläsaren. När jag loggar in kan budgeten synkroniseras
+          till appens Supabase-databas. Supabase Auth hanterar appens inloggning; appen använder en
+          beständig inloggningssession i webbläsaren.
+        </p>
+        <p>
+          Supabase får budgetvärden som anges i appen. Eftersom bankkopplingen inte är implementerad
+          hämtar eller skickar webbappen inga bankuppgifter till Supabase.
+        </p>
+        <p>
+          Projektet innehåller även Office Scripts som kan läsa och skriva budgetvärden i en
+          Excel-arbetsbok. Någon konfiguration av ett Power Automate-flöde eller en bankkoppling finns
+          inte i webbappen. Hantering av data i sådana externa flöden behöver därför beskrivas när den
+          faktiska lösningen är fastställd.
+        </p>
+
+        <h2>Att fastställa före publicering</h2>
+        <ul>
+          <li>Vilken Open Banking-leverantör och vilka kontouppgifter som faktiskt används.</li>
+          <li>Hur samtycke ges och återkallas samt om åtkomsttoken eller bankdata lagras.</li>
+          <li>Hur länge uppgifter sparas och hur budget- och kontodata kan raderas.</li>
+          <li>Vilka villkor som gäller för Supabase, Excel och eventuella Power Automate-flöden.</li>
+          <li>Kontaktuppgifter för frågor om integritet och datahantering.</li>
+        </ul>
+
+        <nav aria-label="Juridisk information">
+          <a class="auth-link" href="./terms.html">Användarvillkor</a>
+          <a class="auth-link" href="./">Till Budgetappen</a>
+        </nav>
+      </article>
+    </main>
+  </body>
+</html>
