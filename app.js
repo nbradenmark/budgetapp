@@ -6,6 +6,7 @@ const addCategoryButton = document.querySelector("#add-category");
 const categoryDialog = document.querySelector("#category-dialog");
 const categoryForm = document.querySelector("#category-form");
 const newCategoryName = document.querySelector("#new-category-name");
+const newCategoryIcon = document.querySelector("#new-category-icon");
 const newCategoryAmount = document.querySelector("#new-category-amount");
 const cancelCategoryButton = document.querySelector("#cancel-category");
 const chartLayout = document.querySelector(".chart-layout");
@@ -1120,10 +1121,14 @@ function renderCategories() {
     const nameGroup = document.createElement("div");
     nameGroup.className = "category-name";
 
-    const icon = document.createElement("span");
-    icon.className = "category-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = category.icon;
+    const iconInput = document.createElement("input");
+    iconInput.className = "category-icon category-icon-input";
+    iconInput.type = "text";
+    iconInput.inputMode = "text";
+    iconInput.value = category.icon;
+    iconInput.setAttribute("aria-label", `Symbol för ${category.name}`);
+    iconInput.autocomplete = "off";
+    iconInput.spellcheck = false;
 
     const nameInput = document.createElement("input");
     nameInput.className = "category-name-input";
@@ -1137,7 +1142,7 @@ function renderCategories() {
 
     const amountInput = document.createElement("input");
     amountInput.type = "text";
-    amountInput.inputMode = "decimal";
+    amountInput.inputMode = "text";
     amountInput.value = editableAmountFormatter.format(category.amount);
     amountInput.setAttribute("aria-label", `${category.name}, kronor`);
 
@@ -1151,7 +1156,7 @@ function renderCategories() {
     removeButton.setAttribute("aria-label", `Ta bort ${category.name}`);
     removeButton.title = `Ta bort ${category.name}`;
 
-    nameGroup.append(icon, nameInput);
+    nameGroup.append(iconInput, nameInput);
     amountField.append(amountInput, currency);
     row.append(nameGroup, amountField, removeButton);
     categoryList.append(row);
@@ -1162,6 +1167,7 @@ function renderCategories() {
 
       category.name = name;
       nameInput.setAttribute("aria-label", `${name}, kategorinamn`);
+      iconInput.setAttribute("aria-label", `Symbol för ${name}`);
       amountInput.setAttribute("aria-label", `${name}, kronor`);
       removeButton.setAttribute("aria-label", `Ta bort ${name}`);
       removeButton.title = `Ta bort ${name}`;
@@ -1171,6 +1177,19 @@ function renderCategories() {
       nameInput.value = category.name;
       sortCategoryRows();
     });
+    const commitIcon = () => {
+      const icon = iconInput.value.trim() || "•";
+      iconInput.value = icon;
+      if (icon === category.icon) return;
+      category.icon = icon;
+      handleBudgetChange();
+    };
+    iconInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      iconInput.blur();
+    });
+    iconInput.addEventListener("blur", commitIcon);
     amountInput.addEventListener("input", () => {
       amountInput.setCustomValidity("");
       amountInput.removeAttribute("aria-invalid");
@@ -1221,6 +1240,7 @@ function sortCategoryRows() {
 
 addCategoryButton.addEventListener("click", () => {
   categoryForm.reset();
+  newCategoryIcon.value = "";
   newCategoryAmount.value = "0";
   newCategoryAmount.setCustomValidity("");
   newCategoryName.setCustomValidity("");
@@ -1254,7 +1274,7 @@ categoryForm.addEventListener("submit", (event) => {
   categories.push({
     name,
     amount,
-    icon: "•",
+    icon: newCategoryIcon.value.trim() || "•",
     ...(isMathematicalExpression(expression) ? { expression } : {}),
   });
   categoryDialog.close();

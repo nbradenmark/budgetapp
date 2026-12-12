@@ -522,6 +522,22 @@ h2 {
   font-size: 15px;
 }
 
+.category-icon-input {
+  display: block;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: center;
+  outline: none;
+}
+
+.category-icon-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .amount-field {
   display: flex;
   width: 142px;
