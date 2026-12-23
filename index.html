@@ -116,6 +116,23 @@
         <p class="sync-error" id="conflict-error" role="alert" hidden></p>
       </section>
 
+      <section class="sync-panel" id="initial-mismatch-panel" aria-labelledby="initial-mismatch-heading" hidden>
+        <p class="eyebrow">FÖRSTA SYNKRONISERINGEN</p>
+        <h2 id="initial-mismatch-heading">Värdena skiljer sig</h2>
+        <p class="section-description" id="initial-mismatch-message">Välj om Excel eller Supabase ska användas som källa.</p>
+        <div class="conflict-versions">
+          <div class="sync-version">
+            <h3>Excel (Dropbox)</h3>
+            <button class="add-button" id="use-excel-version" type="button">Använd Excel</button>
+          </div>
+          <div class="sync-version">
+            <h3>Supabase</h3>
+            <button class="reset-button" id="use-supabase-version" type="button">Använd Supabase</button>
+          </div>
+        </div>
+        <p class="sync-error" id="initial-mismatch-error" role="alert" hidden></p>
+      </section>
+
       <section class="budget-section chart-section" aria-labelledby="chart-heading">
         <div class="section-heading">
           <div>

@@ -16,6 +16,11 @@
   const keepLocalButton = document.querySelector("#keep-local-version");
   const useCloudButton = document.querySelector("#use-cloud-version");
   const conflictError = document.querySelector("#conflict-error");
+const initialMismatchPanel = document.querySelector("#initial-mismatch-panel");
+const initialMismatchMessage = document.querySelector("#initial-mismatch-message");
+const useExcelButton = document.querySelector("#use-excel-version");
+const useSupabaseButton = document.querySelector("#use-supabase-version");
+const initialMismatchError = document.querySelector("#initial-mismatch-error");
   const storageKeyPrefix = "budget-sync-v1:";
 
   const currencyFormatter = new Intl.NumberFormat("sv-SE", {
@@ -257,7 +262,7 @@ let excelSyncInProgress = false;
     syncTimer = window.setTimeout(syncLocalChanges, 500);
   }
 
-async function runExcelSync() {
+async function runExcelSync(initialSource) {
   const userId = user?.id;
   const expectedGeneration = generation;
 
@@ -266,9 +271,11 @@ async function runExcelSync() {
 
     excelSyncInProgress = true;
     try {
+      hideInitialMismatch();
       setStatus("Synkroniserar med Excel…", "pending");
 
-      const { data, error } = await api.client.functions.invoke("excel-sync", { body: {} });
+      const body = initialSource ? { initialSource } : {};
+      const { data, error } = await api.client.functions.invoke("excel-sync", { body });
       if (!isCurrent(userId, expectedGeneration)) return;
       let result;
       if (error) {
@@ -302,7 +309,9 @@ case "excel-to-supabase": {
           setStatus("Konflikt: Excel och Supabase har ändrats. Granska och hantera.", "conflict");
           break;
         case "initial-mismatch":
-          setStatus("Första synkronisering: värdena skiljer sig, inget har skrivits över.", "pending");
+          if (initialMismatchPanel) initialMismatchPanel.hidden = false;
+          if (initialMismatchMessage) initialMismatchMessage.textContent = "Värdena skiljer sig. Välj om Excel eller Supabase ska användas som källa.";
+          setStatus("Första synkronisering: välj källa.", "pending");
           break;
         default:
           setStatus(`Excel-synkronisering: ${result.message ?? "Okänt resultat"}.`, "error");
@@ -679,6 +688,24 @@ case "excel-to-supabase": {
     }
     if (user) initializeForUser(user, true);
   });
+
+  function hideInitialMismatch() {
+    if (initialMismatchPanel) initialMismatchPanel.hidden = true;
+  }
+
+  if (useExcelButton) {
+    useExcelButton.addEventListener("click", () => {
+      hideInitialMismatch();
+      runExcelSync("excel");
+    });
+  }
+
+  if (useSupabaseButton) {
+    useSupabaseButton.addEventListener("click", () => {
+      hideInitialMismatch();
+      runExcelSync("supabase");
+    });
+  }
 
   window.addEventListener("budgetchange", () => {
     if (firstTransferPending) {
