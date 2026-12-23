@@ -33,10 +33,11 @@
   let realtimeChannel = null;
   let pendingRealtimeRefresh = false;
   let realtimeRevision = 0;
-  let conflict = null;
-  let firstTransferPending = false;
-  let syncTimer = null;
-  let operationInProgress = false;
+let conflict = null;
+let firstTransferPending = false;
+let syncTimer = null;
+let operationInProgress = false;
+let excelSyncInProgress = false;
 
   function setStatus(message, state = "") {
     syncStatus.textContent = message;
@@ -256,6 +257,65 @@
     syncTimer = window.setTimeout(syncLocalChanges, 500);
   }
 
+async function runExcelSync() {
+  const userId = user?.id;
+  const expectedGeneration = generation;
+
+  if (!user || !ready || excelSyncInProgress || conflict || firstTransferPending) return;
+    if (!navigator.onLine) return;
+
+    excelSyncInProgress = true;
+    try {
+      setStatus("Synkroniserar med Excel…", "pending");
+
+      const { data, error } = await api.client.functions.invoke("excel-sync", { body: {} });
+      if (!isCurrent(userId, expectedGeneration)) return;
+      let result;
+      if (error) {
+        result = error.data ?? { status: "error", message: error.message || "Fel vid Excel-synkronisering" };
+      } else {
+        result = data ?? { status: "error", message: "Tomt svar från Excel-synkronisering." };
+      }
+
+      switch (result.status) {
+        case "no-op":
+          setStatus("Synkroniserad", "success");
+          break;
+case "excel-to-supabase": {
+  const userId = user.id;
+  const expectedGeneration = generation;
+  const row = await api.loadBudget();
+
+  if (!isCurrent(userId, expectedGeneration)) break;
+
+  await reconcileRow(row, userId, expectedGeneration, false);
+
+  if (!conflict && ready) {
+    setStatus("Excel → Supabase synkroniserad", "success");
+  }
+  break;
+}
+        case "supabase-to-excel":
+          setStatus("Supabase → Excel synkroniserad", "success");
+          break;
+        case "conflict":
+          setStatus("Konflikt: Excel och Supabase har ändrats. Granska och hantera.", "conflict");
+          break;
+        case "initial-mismatch":
+          setStatus("Första synkronisering: värdena skiljer sig, inget har skrivits över.", "pending");
+          break;
+        default:
+          setStatus(`Excel-synkronisering: ${result.message ?? "Okänt resultat"}.`, "error");
+      }
+    } catch (error) {
+      setStatus(`Excel-synkronisering misslyckades: ${error.message}. Lokala ändringar är bevarade.`, "error");
+    } finally {
+      excelSyncInProgress = false;
+    }
+  }
+
+  api.runExcelSync = runExcelSync;
+
   async function reconcileRow(row, userId, expectedGeneration, allowAutosync = true) {
     if (!isCurrent(userId, expectedGeneration)) return;
     if (!row) {
@@ -398,6 +458,8 @@
           pendingRealtimeRefresh = false;
           await refreshFromRealtime(userId, expectedGeneration, realtimeRevision);
         }
+
+        await runExcelSync();
       } catch (error) {
         if (!isCurrent(userId, expectedGeneration)) return;
         ready = false;
@@ -454,6 +516,7 @@
         if (!isCurrent(userId, expectedGeneration)) return;
         const savedSnapshot = markPersistedRow(savedRow, userId);
         if (!sameSnapshot(app.getSnapshot(), savedSnapshot)) scheduleSync();
+        await runExcelSync();
       } else {
         markSynchronized(remote, row, userId);
       }
@@ -500,6 +563,7 @@
       ready = true;
       attachRealtime(userId, expectedGeneration);
       if (!sameSnapshot(app.getSnapshot(), savedSnapshot)) scheduleSync();
+      await runExcelSync();
     } catch (error) {
       if (!isCurrent(userId, expectedGeneration)) return;
       if (error.code === "BUDGET_CONFLICT") {
@@ -538,6 +602,7 @@
       const savedSnapshot = markPersistedRow(row, userId);
       ready = true;
       if (!sameSnapshot(app.getSnapshot(), savedSnapshot)) scheduleSync();
+      await runExcelSync();
     } catch (error) {
       if (!isCurrent(userId, expectedGeneration)) return;
       if (error.code === "BUDGET_CONFLICT") {
